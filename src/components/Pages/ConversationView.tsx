@@ -38,6 +38,7 @@ interface ConversationViewProps {
   onMaterialSelected: (material: StudyMaterial | null) => void;
   onMaterialsChange: (materials: StudyMaterial[]) => void;
   onImageAttached: (image: AttachedImageData | null) => void;
+  onInstantImageSolve: (image: AttachedImageData) => void;
   onInterrupt: () => void;
   onStopStreaming: () => void;
   onSendPromptText: (text: string) => void;
@@ -71,6 +72,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   onMaterialSelected,
   onMaterialsChange,
   onImageAttached,
+  onInstantImageSolve,
   onInterrupt,
   onStopStreaming,
   onSendPromptText,
@@ -433,6 +435,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         onMaterialSelected={onMaterialSelected}
         onMaterialsChange={onMaterialsChange}
         onImageAttached={onImageAttached}
+        onInstantImageSolve={onInstantImageSolve}
         onToggleCall={onToggleActive}
         onToggleMute={onToggleMute}
         onToggleTypeOnly={onToggleTypeOnly}

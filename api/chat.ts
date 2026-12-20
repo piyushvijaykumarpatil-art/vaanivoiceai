@@ -35,8 +35,8 @@ interface ChatRequestBody {
   };
 }
 
-const PRIMARY_CHAT_MODEL = 'gemini-2.5-flash';
-const FALLBACK_CHAT_MODEL = 'gemini-2.5-flash-lite';
+const PRIMARY_CHAT_MODEL = 'gemini-2.5-flash-lite';
+const FALLBACK_CHAT_MODEL = 'gemini-2.5-flash';
 const TIMEOUT_MS = 28000;
 
 function normalizeBody(rawBody: unknown): ChatRequestBody {

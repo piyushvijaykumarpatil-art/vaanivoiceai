@@ -296,12 +296,13 @@ export const App: React.FC = () => {
   }, []);
 
   const handleUnifiedSendPromptText = useCallback(
-    async (text: string) => {
+    async (text: string, overrideImage?: AttachedImageData) => {
       const cleanText = text.trim();
-      if (!cleanText && !attachedImage) return;
+      const activeImage = overrideImage || attachedImage;
+      if (!cleanText && !activeImage) return;
 
       // If in an active live voice session with NO attached image, send directly over Gemini Live WebSocket
-      if (isLiveConnected && !attachedImage && sendRealtimeText(cleanText)) {
+      if (isLiveConnected && !activeImage && sendRealtimeText(cleanText)) {
         return;
       }
 
@@ -313,7 +314,9 @@ export const App: React.FC = () => {
       const userMsg: ChatDisplayMessage = {
         id: `user_${Date.now()}`,
         sender: 'user',
-        text: attachedImage ? `${cleanText} [Attached: ${attachedImage.filename || 'image'}]` : cleanText,
+        text: activeImage
+          ? `${cleanText || 'Solve this attached question/paper step-by-step.'} [Image: ${activeImage.filename || 'photo'}]`
+          : cleanText,
         timestamp: new Date(),
         language: settings.language,
       };
@@ -331,8 +334,7 @@ export const App: React.FC = () => {
       setLiveTranscriptMessages((prev) => [...prev, userMsg, aiPlaceholder]);
       setIsStreamingChat(true);
 
-      const imageToSend = attachedImage || undefined;
-      if (imageToSend) {
+      if (!overrideImage && attachedImage) {
         setAttachedImage(null);
       }
 
@@ -354,14 +356,14 @@ export const App: React.FC = () => {
 
       try {
         const finalText = await streamChatMessage({
-          message: cleanText || 'Solve this attached exam paper question step-by-step.',
+          message: cleanText || 'Solve the question(s) in this image clearly step-by-step.',
           history,
           language: settings.language,
           personality: settings.personality,
           studyMode,
           hasActiveMaterial: Boolean(activeMaterial),
           materialContext,
-          inlineData: imageToSend,
+          inlineData: activeImage || undefined,
           signal: controller.signal,
           onChunk: (partial) => {
             setLiveTranscriptMessages((prev) =>
@@ -409,6 +411,13 @@ export const App: React.FC = () => {
       activeMaterial,
       combinedTranscript,
     ]
+  );
+
+  const handleInstantImageSolve = useCallback(
+    (img: AttachedImageData) => {
+      void handleUnifiedSendPromptText('Solve this clearly step-by-step.', img);
+    },
+    [handleUnifiedSendPromptText]
   );
 
   const handleUnifiedInterrupt = () => {
@@ -531,6 +540,7 @@ export const App: React.FC = () => {
             onMaterialSelected={setActiveMaterial}
             onMaterialsChange={setSavedMaterials}
             onImageAttached={setAttachedImage}
+            onInstantImageSolve={handleInstantImageSolve}
             onInterrupt={handleUnifiedInterrupt}
             onStopStreaming={handleStopStreaming}
             onSendPromptText={handleUnifiedSendPromptText}

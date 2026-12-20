@@ -14,6 +14,7 @@ import type { StudyMaterial } from '../types';
 import type { AttachedImageData } from '../services/apiService';
 import {
   analyzeAndSaveStudyFile,
+  compressImageToJpegBase64,
   deleteStudyMaterial,
   validateStudyFile,
 } from '../services/studyService';
@@ -31,13 +32,15 @@ interface StudyUploaderProps {
   onMaterialSelected: (material: StudyMaterial | null) => void;
   onMaterialsChange: (materials: StudyMaterial[]) => void;
   onImageAttached?: (image: AttachedImageData | null) => void;
+  onInstantImageSolve?: (image: AttachedImageData) => void;
 }
 
 /**
  * Paperclip / upload button beside the mic button supporting PDFs & images
- * (PNG, JPG, WEBP, max 10 MB). Compresses images client-side (max 1280px, JPEG 0.75),
- * extracts selectable PDF text via pdfjs-dist, caches in Supabase, and forwards
- * compressed image inlineData to chat when asking "solve this paper".
+ * (PNG, JPG, WEBP, max 10 MB).
+ * - Images: compressed client-side (max 1024px, JPEG 0.72) and streamed to Vaani
+ *   INSTANTLY with zero blocking extraction round-trip.
+ * - PDFs: client-side selectable text extraction via pdfjs-dist + Supabase cache.
  */
 export const StudyUploader: React.FC<StudyUploaderProps> = ({
   activeMaterial,
@@ -45,6 +48,7 @@ export const StudyUploader: React.FC<StudyUploaderProps> = ({
   onMaterialSelected,
   onMaterialsChange,
   onImageAttached,
+  onInstantImageSolve,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [preview, setPreview] = useState<UploadPreview | null>(null);
@@ -64,6 +68,40 @@ export const StudyUploader: React.FC<StudyUploaderProps> = ({
         message: validation.error || 'Invalid file.',
       });
       return;
+    }
+
+    // FAST PATH FOR IMAGES: compress in <50ms and stream answer immediately (1 round-trip!)
+    if (validation.type === 'image' && onInstantImageSolve) {
+      setPreview({
+        filename: file.name,
+        fileType: 'image',
+        status: 'uploading',
+        message: 'Compressing...',
+      });
+      try {
+        const compressed = await compressImageToJpegBase64(file, 1024, 0.72);
+        const imagePayload: AttachedImageData = {
+          mimeType: compressed.mimeType,
+          data: compressed.base64,
+          filename: file.name,
+        };
+        setPreview({
+          filename: file.name,
+          fileType: 'image',
+          status: 'done',
+          message: `Sent (${compressed.approxKB} KB)`,
+        });
+        onInstantImageSolve(imagePayload);
+        return;
+      } catch (err: unknown) {
+        setPreview({
+          filename: file.name,
+          fileType: 'image',
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Image compression failed.',
+        });
+        return;
+      }
     }
 
     setPreview({

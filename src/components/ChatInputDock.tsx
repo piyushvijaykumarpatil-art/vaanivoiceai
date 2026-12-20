@@ -2,6 +2,7 @@ import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { Send, StopCircle } from 'lucide-react';
 import type { LanguageCode, StudyMaterial, VoiceState } from '../types';
 import type { AttachedImageData } from '../services/apiService';
+import { compressImageToJpegBase64 } from '../services/studyService';
 import { StudyUploader } from './StudyUploader';
 import { VoiceMicButton } from './VoiceMicButton';
 
@@ -18,6 +19,7 @@ interface ChatInputDockProps {
   onMaterialSelected: (material: StudyMaterial | null) => void;
   onMaterialsChange: (materials: StudyMaterial[]) => void;
   onImageAttached: (image: AttachedImageData | null) => void;
+  onInstantImageSolve: (image: AttachedImageData) => void;
   onToggleCall: () => void;
   onToggleMute: () => void;
   onToggleTypeOnly: () => void;
@@ -46,6 +48,7 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = React.memo(
     onMaterialSelected,
     onMaterialsChange,
     onImageAttached,
+    onInstantImageSolve,
     onToggleCall,
     onToggleMute,
     onToggleTypeOnly,
@@ -88,6 +91,28 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = React.memo(
       }
     };
 
+    const handlePaste = useCallback(
+      async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+        const items = Array.from(e.clipboardData?.items || []);
+        const imageItem = items.find((item) => item.type.startsWith('image/'));
+        if (!imageItem) return;
+        const file = imageItem.getAsFile();
+        if (!file) return;
+        e.preventDefault();
+        try {
+          const compressed = await compressImageToJpegBase64(file, 1024, 0.72);
+          onInstantImageSolve({
+            mimeType: compressed.mimeType,
+            data: compressed.base64,
+            filename: file.name || 'pasted-image.jpg',
+          });
+        } catch {
+          // Ignore paste errors
+        }
+      },
+      [onInstantImageSolve]
+    );
+
     const placeholder = isLiveConnected
       ? 'Type to send alongside live voice... (Shift+Enter for newline)'
       : language === 'te'
@@ -123,6 +148,7 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = React.memo(
             onMaterialSelected={onMaterialSelected}
             onMaterialsChange={onMaterialsChange}
             onImageAttached={onImageAttached}
+            onInstantImageSolve={onInstantImageSolve}
           />
 
           {/* Gemini Live Controls: Start/Stop Call, Mute Mic, Type-Only */}
@@ -149,6 +175,7 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = React.memo(
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             placeholder={placeholder}
             style={{ maxHeight: `${MAX_TEXTAREA_HEIGHT}px` }}
             className="flex-1 min-w-0 resize-none overflow-y-auto bg-transparent px-2 sm:px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none leading-snug"
