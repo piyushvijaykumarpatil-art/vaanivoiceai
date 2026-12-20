@@ -10,6 +10,8 @@ import { GeminiLiveProxySession } from './geminiLiveProxy.js';
 import { generateCompanionResponse, estimateEmotion } from './geminiClient.js';
 import liveTokenHandler from '../api/live-token.js';
 import analyzeStudyMaterialHandler from '../api/analyze-study-material.js';
+import solveQuestionHandler from '../api/solve-question.js';
+import chatStreamHandler from '../api/chat.js';
 
 dotenv.config();
 
@@ -304,6 +306,14 @@ app.all('/api/live-token', async (req, res) => {
 
 app.all('/api/analyze-study-material', async (req, res) => {
   await analyzeStudyMaterialHandler(req as any, res as any);
+});
+
+app.all('/api/solve-question', async (req, res) => {
+  await solveQuestionHandler(req as any, res as any);
+});
+
+app.all('/api/chat-stream', async (req, res) => {
+  await chatStreamHandler(req as any, res as any);
 });
 
 const localStudyMaterialsPath = path.join(__dirname, '../data/study_materials.json');

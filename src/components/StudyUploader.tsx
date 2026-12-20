@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { StudyMaterial } from '../types';
+import type { AttachedImageData } from '../services/apiService';
 import {
   analyzeAndSaveStudyFile,
   deleteStudyMaterial,
@@ -29,18 +30,21 @@ interface StudyUploaderProps {
   savedMaterials: StudyMaterial[];
   onMaterialSelected: (material: StudyMaterial | null) => void;
   onMaterialsChange: (materials: StudyMaterial[]) => void;
+  onImageAttached?: (image: AttachedImageData | null) => void;
 }
 
 /**
  * Paperclip / upload button beside the mic button supporting PDFs & images
- * (PNG, JPG, WEBP, max 10 MB). Shows a removable preview chip with filename,
- * type badge, and upload status, plus a popover to reopen saved study notes.
+ * (PNG, JPG, WEBP, max 10 MB). Compresses images client-side (max 1280px, JPEG 0.75),
+ * extracts selectable PDF text via pdfjs-dist, caches in Supabase, and forwards
+ * compressed image inlineData to chat when asking "solve this paper".
  */
 export const StudyUploader: React.FC<StudyUploaderProps> = ({
   activeMaterial,
   savedMaterials,
   onMaterialSelected,
   onMaterialsChange,
+  onImageAttached,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [preview, setPreview] = useState<UploadPreview | null>(null);
@@ -70,16 +74,29 @@ export const StudyUploader: React.FC<StudyUploaderProps> = ({
     });
 
     try {
-      const saved = await analyzeAndSaveStudyFile(file, (statusMsg) => {
-        setPreview((prev) =>
-          prev ? { ...prev, status: 'uploading', message: statusMsg } : prev
-        );
-      });
+      const { material: saved, fromCache, compressedImage } = await analyzeAndSaveStudyFile(
+        file,
+        (statusMsg) => {
+          setPreview((prev) =>
+            prev ? { ...prev, status: 'uploading', message: statusMsg } : prev
+          );
+        }
+      );
+
+      // Forward compressed image inlineData to the chat input dock so "solve this paper" works directly
+      if (compressedImage) {
+        onImageAttached?.(compressedImage);
+      } else {
+        onImageAttached?.(null);
+      }
+
       setPreview({
         filename: file.name,
         fileType: validation.type,
         status: 'done',
-        message: `${saved.extractedQuestions.length} Qs • Saved`,
+        message: fromCache
+          ? `Cached • ${saved.extractedQuestions.length} Qs`
+          : `${saved.extractedQuestions.length} Qs • Saved`,
       });
       onMaterialsChange([saved, ...savedMaterials.filter((m) => m.id !== saved.id)]);
       onMaterialSelected(saved);
@@ -155,7 +172,10 @@ export const StudyUploader: React.FC<StudyUploaderProps> = ({
 
           <button
             type="button"
-            onClick={() => setPreview(null)}
+            onClick={() => {
+              setPreview(null);
+              if (preview.fileType === 'image') onImageAttached?.(null);
+            }}
             aria-label="Remove upload preview"
             className="p-0.5 rounded hover:bg-white/10 transition-colors cursor-pointer"
           >

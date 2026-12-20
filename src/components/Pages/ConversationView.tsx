@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { VoiceState, UserSettings, EmotionState, LanguageCode, LuxuryTheme, StudyMaterial, StudyMode } from '../../types';
+import type { AttachedImageData } from '../../services/apiService';
 import { LiveVoiceOrb } from '../LiveVoiceOrb';
-import { VoiceMicButton } from '../VoiceMicButton';
-import { StudyUploader } from '../StudyUploader';
 import { StudyModeToggle } from '../StudyModeToggle';
+import { QuestionSolverPanel } from '../QuestionSolverPanel';
+import { ChatInputDock } from '../ChatInputDock';
+import { ChatMessageList, ChatDisplayMessage } from '../ChatMessageList';
 import { StateIndicator } from '../Avatar/StateIndicator';
 import { VoiceWaveform } from '../Voice/VoiceWaveform';
-import { Send, Volume2, Clock, Globe, Palette, Calendar, StopCircle, AlertTriangle } from 'lucide-react';
+import { Volume2, Clock, Globe, Palette, Calendar, StopCircle, AlertTriangle } from 'lucide-react';
 
 interface ConversationViewProps {
   voiceState: VoiceState;
@@ -22,6 +24,8 @@ interface ConversationViewProps {
   isLiveMuted: boolean;
   isBargeIn: boolean;
   typeOnlyMode: boolean;
+  isStreaming: boolean;
+  messages: ChatDisplayMessage[];
   studyMode: StudyMode;
   activeMaterial: StudyMaterial | null;
   savedMaterials: StudyMaterial[];
@@ -33,7 +37,9 @@ interface ConversationViewProps {
   onStudyModeChange: (mode: StudyMode) => void;
   onMaterialSelected: (material: StudyMaterial | null) => void;
   onMaterialsChange: (materials: StudyMaterial[]) => void;
+  onImageAttached: (image: AttachedImageData | null) => void;
   onInterrupt: () => void;
+  onStopStreaming: () => void;
   onSendPromptText: (text: string) => void;
   onUpdateSettings: (newSettings: Partial<UserSettings>) => void;
   onOpenFeedback: () => void;
@@ -51,6 +57,8 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   isLiveMuted,
   isBargeIn,
   typeOnlyMode,
+  isStreaming,
+  messages,
   studyMode,
   activeMaterial,
   savedMaterials,
@@ -62,11 +70,12 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   onStudyModeChange,
   onMaterialSelected,
   onMaterialsChange,
+  onImageAttached,
   onInterrupt,
+  onStopStreaming,
   onSendPromptText,
   onUpdateSettings,
 }) => {
-  const [textInput, setTextInput] = useState('');
   const [liveTime, setLiveTime] = useState<string>('');
 
   // Ticking digital clock in IST
@@ -201,13 +210,6 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   };
 
   const currentChips = getChips();
-
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!textInput.trim()) return;
-    onSendPromptText(textInput.trim());
-    setTextInput('');
-  };
 
   return (
     <div className="flex-1 flex flex-col justify-between max-w-4xl mx-auto w-full px-4 py-2 min-h-[calc(100vh-70px)]">
@@ -393,6 +395,19 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
         </div>
       </div>
 
+      {/* Memoized Streaming Chat Message List */}
+      <ChatMessageList messages={messages} />
+
+      {/* Per-Question Streaming Solver Panel (when an uploaded paper has questions) */}
+      {activeMaterial && activeMaterial.extractedQuestions.length > 0 && (
+        <QuestionSolverPanel
+          material={activeMaterial}
+          studyMode={studyMode}
+          language={settings.language}
+          onAskInVoice={onSendPromptText}
+        />
+      )}
+
       {/* Study Mode Switcher above the Chat Dock */}
       <div className="mb-1.5">
         <StudyModeToggle
@@ -400,88 +415,30 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           onChange={onStudyModeChange}
           quizScore={quizScore}
           weakTopicsCount={weakTopics.length}
+          hasActiveMaterial={Boolean(activeMaterial)}
         />
       </div>
 
-      {/* Bottom Permanent Luxury Unified Voice + Study Upload + Text Dock */}
-      <div className="w-full max-w-2xl mx-auto pb-3 pt-1">
-        <form onSubmit={handleSend} className="relative w-full flex items-center gap-2 bg-[#0B0F17]/95 border border-amber-500/40 rounded-2xl p-2 sm:p-2.5 shadow-2xl backdrop-blur-2xl transition-all focus-within:border-amber-400 focus-within:shadow-amber-500/20">
-          {/* Study Material Uploader (PDF / PNG / JPG / WEBP, max 10 MB) */}
-          <StudyUploader
-            activeMaterial={activeMaterial}
-            savedMaterials={savedMaterials}
-            onMaterialSelected={onMaterialSelected}
-            onMaterialsChange={onMaterialsChange}
-          />
-
-          {/* Gemini Live Controls: Start/Stop Call, Mute Mic, Fallback to Type-Only */}
-          {!typeOnlyMode ? (
-            <VoiceMicButton
-              isConnected={isLiveConnected}
-              isConnecting={isLiveConnecting}
-              isMuted={isLiveMuted}
-              typeOnlyMode={typeOnlyMode}
-              onToggleCall={onToggleActive}
-              onToggleMute={onToggleMute}
-              onToggleTypeOnly={onToggleTypeOnly}
-            />
-          ) : (
-            <VoiceMicButton
-              isConnected={false}
-              isConnecting={false}
-              isMuted={false}
-              typeOnlyMode={true}
-              onToggleCall={() => {
-                onToggleTypeOnly();
-                onToggleActive();
-              }}
-              onToggleMute={onToggleMute}
-              onToggleTypeOnly={onToggleTypeOnly}
-            />
-          )}
-
-          <input
-            type="text"
-            value={textInput}
-            onChange={(e) => setTextInput(e.target.value)}
-            placeholder={
-              isLiveConnected
-                ? "Type to send alongside live voice..." :
-              settings.language === 'te' ? "ఇక్కడ మీ ప్రశ్న రాయండి (వాణి వాయిస్‌లో సమాధానం ఇస్తుంది)..." :
-              settings.language === 'kn' ? "ಇಲ್ಲಿ ಪ್ರಶ್ನೆಯನ್ನು ಬರೆಯಿರಿ (ವಾಣಿ ಧ್ವನಿಯಲ್ಲಿ ಉತ್ತರಿಸುತ್ತದೆ)..." :
-              settings.language === 'pa' ? "ਇੱਥੇ ਆਪਣਾ ਸਵਾਲ ਲਿਖੋ (ਵਾਣੀ ਆਵਾਜ਼ ਵਿੱਚ ਜਵਾਬ ਦੇਵੇਗੀ)..." :
-              settings.language === 'ta' ? "இங்கே உங்கள் கேள்வியை தட்டச்சு செய்க (வாணி குரலில் பதில் கூறுவார்)..." :
-              settings.language === 'bn' ? "এখানে প্রশ্ন লিখুন (বাণী কণ্ঠে উত্তর দেবে)..." :
-              settings.language === 'gu' ? "અહીં તમારો પ્રશ્ન લખો (વાણી અવાજમાં જવાબ આપશે)..." :
-              settings.language === 'mr' ? "इथे प्रश्न टाईप करा (वाणी आवाजात उत्तर देईल)..." :
-              settings.language === 'hi' ? "यहाँ सवाल लिखें (वाणी आवाज़ में उत्तर देगी)..." :
-              "Type anything — Vaani speaks the answer in voice..."
-            }
-            className="flex-1 min-w-0 bg-transparent px-2 sm:px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none"
-          />
-
-          {voiceState === 'SPEAKING' ? (
-            <button
-              type="button"
-              onClick={onInterrupt}
-              className="px-3 sm:px-4 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-bold text-xs flex items-center gap-1.5 transition-all shadow-md cursor-pointer flex-shrink-0"
-              title="Stop voice playback"
-            >
-              <StopCircle className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Stop Audio</span>
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={!textInput.trim()}
-              className="px-3.5 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-lg shadow-amber-500/25 hover:scale-105 cursor-pointer flex-shrink-0"
-            >
-              <span className="hidden sm:inline">{isLiveConnected ? 'Send' : 'Speak Answer'}</span>
-              <Send className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </form>
-      </div>
+      {/* Zero-Lag Isolated Chat Input Dock */}
+      <ChatInputDock
+        language={settings.language}
+        voiceState={voiceState}
+        isLiveConnected={isLiveConnected}
+        isLiveConnecting={isLiveConnecting}
+        isLiveMuted={isLiveMuted}
+        typeOnlyMode={typeOnlyMode}
+        isStreaming={isStreaming}
+        activeMaterial={activeMaterial}
+        savedMaterials={savedMaterials}
+        onMaterialSelected={onMaterialSelected}
+        onMaterialsChange={onMaterialsChange}
+        onImageAttached={onImageAttached}
+        onToggleCall={onToggleActive}
+        onToggleMute={onToggleMute}
+        onToggleTypeOnly={onToggleTypeOnly}
+        onSend={onSendPromptText}
+        onStop={isStreaming ? onStopStreaming : onInterrupt}
+      />
     </div>
   );
 };

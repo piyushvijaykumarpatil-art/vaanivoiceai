@@ -3,7 +3,93 @@ import type { StudyMaterial, StudySessionRecord } from '../types';
 
 const LOCAL_MATERIALS_KEY = 'vaani_study_materials_v1';
 const LOCAL_SESSIONS_KEY = 'vaani_study_sessions_v1';
+const LOCAL_FILE_CACHE_KEY = 'vaani_study_file_cache_v1';
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function getFileCacheKey(file: File): string {
+  return `${file.name.trim().toLowerCase()}::${file.size}`;
+}
+
+async function findCachedStudyMaterial(file: File): Promise<StudyMaterial | null> {
+  const cacheKey = getFileCacheKey(file);
+  const cacheMap = readLocal<Record<string, string>>(LOCAL_FILE_CACHE_KEY, {});
+  const cachedId = cacheMap[cacheKey];
+
+  if (cachedId) {
+    const localList = readLocal<StudyMaterial[]>(LOCAL_MATERIALS_KEY, []);
+    const localHit = localList.find((m) => m.id === cachedId);
+    if (localHit) return localHit;
+  }
+
+  // Also check Supabase study_materials by clean title match so returning users skip re-analysis
+  const cleanTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+  const sb = getBrowserSupabase();
+  if (sb && cleanTitle) {
+    const { data, error } = await sb
+      .from('study_materials')
+      .select('*')
+      .ilike('title', cleanTitle)
+      .order('created_at', { ascending: false })
+      .limit(1);
+    if (!error && data && data.length > 0) {
+      const hit = mapMaterialRow(data[0] as Record<string, unknown>);
+      writeLocal(LOCAL_FILE_CACHE_KEY, { ...cacheMap, [cacheKey]: hit.id });
+      return hit;
+    }
+  }
+
+  return null;
+}
+
+function rememberFileCache(file: File, materialId: string): void {
+  const cacheKey = getFileCacheKey(file);
+  const cacheMap = readLocal<Record<string, string>>(LOCAL_FILE_CACHE_KEY, {});
+  cacheMap[cacheKey] = materialId;
+  writeLocal(LOCAL_FILE_CACHE_KEY, cacheMap);
+}
+
+/**
+ * Fallback for scanned/image-only PDFs: renders up to `maxPages` pages to compressed
+ * JPEG images (max width 1280px, quality 0.75) instead of uploading huge raw PDF binaries.
+ */
+async function renderPdfPagesToCompressedImages(
+  file: File,
+  maxPages = 3,
+  maxWidth = 1280,
+  quality = 0.75
+): Promise<Array<{ mimeType: string; data: string }>> {
+  const pdfjsLib = await import('pdfjs-dist');
+  const workerModule = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
+
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const pageCount = Math.min(pdf.numPages, maxPages);
+  const images: Array<{ mimeType: string; data: string }> = [];
+
+  for (let i = 1; i <= pageCount; i++) {
+    const page = await pdf.getPage(i);
+    const unscaled = page.getViewport({ scale: 1 });
+    const scale = unscaled.width > maxWidth ? maxWidth / unscaled.width : Math.min(1.5, maxWidth / Math.max(1, unscaled.width));
+    const viewport = page.getViewport({ scale });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    const data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+    images.push({ mimeType: 'image/jpeg', data });
+  }
+
+  return images;
+}
 
 let cachedBrowserSupabase: SupabaseClient | null | undefined;
 
@@ -161,67 +247,225 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 /**
+ * Compresses an uploaded image client-side before base64 encoding
+ * (max width 1280px, JPEG quality 0.75) to dramatically speed up exam-paper uploads.
+ */
+export async function compressImageToJpegBase64(
+  file: File,
+  maxWidth = 1280,
+  quality = 0.75
+): Promise<{ base64: string; mimeType: string; width: number; height: number; approxKB: number }> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Could not decode uploaded image.'));
+      el.src = objectUrl;
+    });
+
+    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      const raw = await fileToBase64(file);
+      return {
+        base64: raw,
+        mimeType: file.type || 'image/jpeg',
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+        approxKB: Math.round((raw.length * 0.75) / 1024),
+      };
+    }
+
+    // White background so transparent PNG diagrams/equations stay crisp in JPEG
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+
+    return {
+      base64,
+      mimeType: 'image/jpeg',
+      width,
+      height,
+      approxKB: Math.round((base64.length * 0.75) / 1024),
+    };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+/**
+ * Streams the solution for ONE question from /api/solve-question.
+ */
+export async function streamSolveQuestion(options: {
+  question: string;
+  mode?: 'normal' | 'explain' | 'quiz' | 'audio_qa';
+  language?: string;
+  materialTitle?: string;
+  context?: string;
+  signal?: AbortSignal;
+  onChunk: (fullText: string) => void;
+}): Promise<string> {
+  const response = await fetch('/api/solve-question', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: options.signal,
+    body: JSON.stringify({
+      question: options.question,
+      mode: options.mode || 'explain',
+      language: options.language || 'en',
+      materialTitle: options.materialTitle,
+      context: options.context,
+    }),
+  });
+
+  if (!response.ok) {
+    const errPayload = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errPayload.error || `Solve failed (HTTP ${response.status}).`);
+  }
+
+  if (!response.body) {
+    const text = await response.text();
+    options.onChunk(text);
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let accumulated = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    accumulated += decoder.decode(value, { stream: true });
+    options.onChunk(accumulated);
+  }
+
+  accumulated += decoder.decode();
+  options.onChunk(accumulated);
+  return accumulated;
+}
+
+/**
  * Analyzes a PDF or image via the secure /api/analyze-study-material endpoint
  * and persists the result to study_materials (Supabase / server / localStorage).
  */
 export async function analyzeAndSaveStudyFile(
   file: File,
   onStatus?: (status: string) => void
-): Promise<StudyMaterial> {
+): Promise<{ material: StudyMaterial; fromCache: boolean; compressedImage?: { mimeType: string; data: string; filename: string } }> {
   const validation = validateStudyFile(file);
   if (!validation.valid || !validation.type) {
     throw new Error(validation.error || 'Invalid file.');
   }
 
   const title = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || file.name;
+  let compressedImage: { mimeType: string; data: string; filename: string } | undefined;
+
+  // Compress images immediately so both chat attachment forwarding AND caching work fast
+  if (validation.type === 'image') {
+    onStatus?.('Compressing image (1280px)...');
+    const compressed = await compressImageToJpegBase64(file, 1280, 0.75);
+    compressedImage = {
+      mimeType: compressed.mimeType,
+      data: compressed.base64,
+      filename: file.name,
+    };
+  }
+
+  // Check Supabase / local cache by filename + size before calling Gemini again
+  onStatus?.('Checking study cache...');
+  const cached = await findCachedStudyMaterial(file);
+  if (cached) {
+    onStatus?.('Loaded from cache');
+    return { material: cached, fromCache: true, compressedImage };
+  }
+
   let rawText = '';
   let fileBase64 = '';
-  let mimeType = file.type || (validation.type === 'pdf' ? 'application/pdf' : 'image/png');
+  let images: Array<{ mimeType: string; data: string }> | undefined;
+  let mimeType = file.type || (validation.type === 'pdf' ? 'application/pdf' : 'image/jpeg');
 
   if (validation.type === 'pdf') {
     onStatus?.('Extracting PDF text...');
     try {
       rawText = await extractTextFromPdf(file);
     } catch (err) {
-      console.warn('[studyService] PDF text extraction failed, sending binary to server:', err);
+      console.warn('[studyService] PDF text extraction failed:', err);
     }
-    // If scanned PDF produced little/no text, send base64 for Gemini multimodal reading
-    if (rawText.trim().length < 40) {
-      fileBase64 = await fileToBase64(file);
-      mimeType = 'application/pdf';
+    // Prefer client-side text extraction; fall back to compressed page images for scanned PDFs
+    if (rawText.trim().length < 25) {
+      onStatus?.('Scanned PDF — compressing pages...');
+      const rendered = await renderPdfPagesToCompressedImages(file, 3, 1280, 0.75);
+      if (rendered.length > 0) {
+        images = rendered;
+      } else {
+        fileBase64 = await fileToBase64(file);
+        mimeType = 'application/pdf';
+      }
+    } else {
+      onStatus?.(`Text extracted (${Math.round(rawText.length / 1000)}k chars)...`);
     }
-  } else {
-    onStatus?.('Reading image...');
-    fileBase64 = await fileToBase64(file);
+  } else if (compressedImage) {
+    fileBase64 = compressedImage.data;
+    mimeType = compressedImage.mimeType;
+    onStatus?.(`Extracting Qs (${Math.round((fileBase64.length * 0.75) / 1024)} KB)...`);
   }
 
-  onStatus?.('Analyzing with Gemini...');
-  const response = await fetch('/api/analyze-study-material', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      title,
-      rawText: rawText || undefined,
-      fileBase64: fileBase64 || undefined,
-      mimeType,
-    }),
-  });
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 30000);
+  let response: Response;
+  try {
+    response = await fetch('/api/analyze-study-material', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        title,
+        rawText: rawText || undefined,
+        fileBase64: fileBase64 || undefined,
+        images,
+        mimeType,
+      }),
+    });
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('Extraction timed out after 30s. Try a clearer photo or fewer pages.');
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timeout);
+  }
 
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
-    throw new Error(String(payload.error || `Analysis failed (HTTP ${response.status}).`));
+    throw new Error(String(payload.error || `HTTP ${response.status}: Analysis failed.`));
   }
 
   const topicTags = Array.isArray(payload.topicTags) ? payload.topicTags.map(String) : [];
+  const extractedList = Array.isArray(payload.extracted_questions)
+    ? payload.extracted_questions.map(String)
+    : Array.isArray(payload.extractedQuestions)
+    ? payload.extractedQuestions.map(String)
+    : [];
+
   const material: StudyMaterial = {
     id: `mat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     title: String(payload.title || title),
     topic: topicTags.length ? topicTags.join(', ') : String(payload.topic || 'General Study'),
     topicTags: topicTags.length ? topicTags : [String(payload.topic || 'General Study')],
     summary: String(payload.summary || ''),
-    extractedQuestions: Array.isArray(payload.extractedQuestions)
-      ? payload.extractedQuestions.map(String)
-      : [],
+    extractedQuestions: extractedList,
     rawText: String(payload.rawText || rawText || ''),
     fileType: validation.type,
     createdAt: new Date().toISOString(),
@@ -229,7 +473,8 @@ export async function analyzeAndSaveStudyFile(
 
   onStatus?.('Saving to study memory...');
   await saveStudyMaterial(material);
-  return material;
+  rememberFileCache(file, material.id);
+  return { material, fromCache: false, compressedImage };
 }
 
 export async function listStudyMaterials(): Promise<StudyMaterial[]> {

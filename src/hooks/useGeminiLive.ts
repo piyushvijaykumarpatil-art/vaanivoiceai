@@ -20,6 +20,7 @@ import {
   evaluateMathExpression,
   GEMINI_LIVE_MODEL,
   getGeminiLiveTools,
+  shouldEnableGoogleSearch,
 } from '../utils/studyPrompts';
 
 interface UseGeminiLiveProps {
@@ -613,7 +614,10 @@ export function useGeminiLive({
               systemInstruction: {
                 parts: [{ text: systemInstruction }],
               },
-              tools: getGeminiLiveTools(),
+              tools: getGeminiLiveTools({
+                mode: studyModeRef.current,
+                activeMaterial: activeMaterialRef.current,
+              }),
             },
           })
         );
@@ -773,19 +777,36 @@ export function useGeminiLive({
     [flushPlaybackQueue]
   );
 
-  // Push dynamic study mode / note updates mid-call
+  // Track Google Search grounding toggle (disabled automatically in paper study modes)
+  const searchGroundingEnabled = shouldEnableGoogleSearch(studyMode, activeMaterial);
+  const prevSearchEnabledRef = useRef<boolean>(searchGroundingEnabled);
+
+  // Push dynamic study mode / note updates mid-call.
+  // Because Gemini Live `tools` are bound on `setup`, if googleSearch toggles
+  // while connected we cleanly reopen the session once so the tool list updates immediately.
   const prevContextSigRef = useRef<string>('');
   useEffect(() => {
     const sig = `${studyMode}:${activeMaterial?.id || 'none'}`;
     if (!prevContextSigRef.current) {
       prevContextSigRef.current = sig;
+      prevSearchEnabledRef.current = searchGroundingEnabled;
       return;
     }
     if (prevContextSigRef.current === sig) return;
     prevContextSigRef.current = sig;
 
+    const searchFlipped = prevSearchEnabledRef.current !== searchGroundingEnabled;
+    prevSearchEnabledRef.current = searchGroundingEnabled;
+
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN && setupCompleteRef.current) {
+      if (searchFlipped) {
+        disconnectLive().then(() => {
+          connectLive();
+        });
+        return;
+      }
+
       const instruction = buildGeminiLiveSystemInstruction({
         mode: studyMode,
         language: settingsRef.current.language,
@@ -812,7 +833,7 @@ export function useGeminiLive({
         })
       );
     }
-  }, [studyMode, activeMaterial]);
+  }, [studyMode, activeMaterial, searchGroundingEnabled, disconnectLive, connectLive]);
 
   // Reset quiz progress when switching study material
   useEffect(() => {

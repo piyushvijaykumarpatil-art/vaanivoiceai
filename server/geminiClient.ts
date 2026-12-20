@@ -170,11 +170,13 @@ export async function generateCompanionResponse(options: GenerateChatOptions): P
 
   const lang = detectLanguage(options.message, requestedLanguage);
 
-  // 1. If Gemini API Key is present, call Google Gemini 2.0 Flash REST API
+  // 1. If Gemini API Key is present, call Google Gemini 2.5 Flash REST API (with 28s timeout)
   if (apiKey) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 28000);
     try {
       const systemInstruction = buildSystemInstruction(personality, lang as any, memories, memoryMode, voiceGender, knowledgeDomain);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
       const contents = [
         ...(options.history || []),
@@ -187,14 +189,15 @@ export async function generateCompanionResponse(options: GenerateChatOptions): P
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           contents,
           systemInstruction: {
             parts: [{ text: systemInstruction }]
           },
           generationConfig: {
-            temperature: 0.75,
-            maxOutputTokens: 300
+            temperature: 0.4,
+            maxOutputTokens: 1024
           }
         })
       });
@@ -210,9 +213,21 @@ export async function generateCompanionResponse(options: GenerateChatOptions): P
             detectedEmotion: emotion
           };
         }
+      } else {
+        const errBody = await response.text().catch(() => '');
+        throw new Error(`Gemini HTTP ${response.status}: ${errBody.slice(0, 240)}`);
       }
     } catch (err) {
-      console.warn('[GeminiClient] Gemini API call failed, using dynamic local engine:', err);
+      const isAbort = controller.signal.aborted || (err instanceof Error && err.name === 'AbortError');
+      throw new Error(
+        isAbort
+          ? 'Gemini request timed out after 28s.'
+          : err instanceof Error
+          ? err.message
+          : 'Gemini API request failed.'
+      );
+    } finally {
+      clearTimeout(timeout);
     }
   }
 

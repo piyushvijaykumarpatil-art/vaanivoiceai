@@ -7,6 +7,7 @@ interface StudyModeToggleProps {
   onChange: (mode: StudyMode) => void;
   quizScore?: number;
   weakTopicsCount?: number;
+  hasActiveMaterial?: boolean;
 }
 
 const MODES: Array<{
@@ -50,7 +51,10 @@ export const StudyModeToggle: React.FC<StudyModeToggleProps> = ({
   onChange,
   quizScore = 0,
   weakTopicsCount = 0,
+  hasActiveMaterial = false,
 }) => {
+  const searchDisabled = hasActiveMaterial && mode !== 'normal';
+
   return (
     <div className="flex flex-wrap items-center justify-center gap-2 w-full">
       <div
@@ -81,6 +85,23 @@ export const StudyModeToggle: React.FC<StudyModeToggleProps> = ({
           );
         })}
       </div>
+
+      {hasActiveMaterial && (
+        <span
+          title={
+            searchDisabled
+              ? 'Google Search grounding disabled for faster paper-focused answers'
+              : 'Google Search grounding enabled'
+          }
+          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+            searchDisabled
+              ? 'bg-slate-900/90 border-slate-700 text-slate-400'
+              : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+          }`}
+        >
+          {searchDisabled ? 'Search: OFF' : 'Search: ON'}
+        </span>
+      )}
 
       {mode === 'quiz' && (quizScore > 0 || weakTopicsCount > 0) && (
         <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold">

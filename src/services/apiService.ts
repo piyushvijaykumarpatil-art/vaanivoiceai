@@ -33,6 +33,12 @@ export async function checkServerHealth(): Promise<HealthResponse> {
   }
 }
 
+export interface AttachedImageData {
+  mimeType: string;
+  data: string;
+  filename?: string;
+}
+
 export async function sendChatMessage(options: {
   message: string;
   history?: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>;
@@ -43,26 +49,138 @@ export async function sendChatMessage(options: {
   memories: MemoryItem[];
   memoryMode: string;
   customApiKey?: string;
+  studyMode?: 'normal' | 'explain' | 'quiz' | 'audio_qa';
+  hasActiveMaterial?: boolean;
+  materialContext?: string;
+  inlineData?: AttachedImageData;
+  signal?: AbortSignal;
 }): Promise<ChatResponse> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 30000);
+  const onExternalAbort = () => controller.abort();
+  options.signal?.addEventListener('abort', onExternalAbort, { once: true });
+
   try {
     const res = await fetch(`${API_BASE}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(options)
+      signal: controller.signal,
+      body: JSON.stringify({
+        ...options,
+        inlineData: options.inlineData
+          ? { mimeType: options.inlineData.mimeType, data: options.inlineData.data }
+          : undefined,
+      }),
     });
 
     if (!res.ok) {
-      throw new Error(`Chat request failed with status ${res.status}`);
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || `HTTP ${res.status}: ${res.statusText || 'Chat request failed'}`);
     }
 
     return await res.json();
-  } catch (err: any) {
-    console.warn('[ApiService] Backend chat failed, generating client response:', err);
-    return {
-      text: "I heard you! I'm here with you. What would you like to explore next?",
-      detectedLanguage: 'en',
-      detectedEmotion: 'neutral'
-    };
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error(
+        options.signal?.aborted
+          ? 'Generation stopped.'
+          : 'Request timed out after 30s. Please try again.'
+      );
+    }
+    throw err instanceof Error ? err : new Error('Failed to reach chat API.');
+  } finally {
+    window.clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
+/**
+ * Progressive streaming chat request against /api/chat (stream: true).
+ * Forwards compressed image inlineData alongside the prompt and never fakes replies.
+ */
+export async function streamChatMessage(options: {
+  message: string;
+  history?: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>;
+  language: LanguageCode;
+  personality?: PersonalityType;
+  studyMode?: 'normal' | 'explain' | 'quiz' | 'audio_qa';
+  hasActiveMaterial?: boolean;
+  materialContext?: string;
+  inlineData?: AttachedImageData;
+  signal?: AbortSignal;
+  onChunk: (fullText: string) => void;
+}): Promise<string> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 30000);
+  const onExternalAbort = () => controller.abort();
+  options.signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+  try {
+    const res = await fetch(`${API_BASE}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        message: options.message,
+        history: options.history,
+        language: options.language,
+        personality: options.personality,
+        studyMode: options.studyMode || 'normal',
+        hasActiveMaterial: options.hasActiveMaterial,
+        materialContext: options.materialContext,
+        stream: true,
+        inlineData: options.inlineData
+          ? { mimeType: options.inlineData.mimeType, data: options.inlineData.data }
+          : undefined,
+      }),
+    });
+
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || `HTTP ${res.status}: ${res.statusText || 'Chat request failed'}`);
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const data = (await res.json()) as { text?: string; error?: string };
+      if (data.error) throw new Error(data.error);
+      const text = data.text || '';
+      options.onChunk(text);
+      return text;
+    }
+
+    if (!res.body) {
+      const text = await res.text();
+      options.onChunk(text);
+      return text;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let full = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      full += decoder.decode(value, { stream: true });
+      options.onChunk(full);
+    }
+
+    full += decoder.decode();
+    options.onChunk(full);
+    return full;
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error(
+        options.signal?.aborted
+          ? 'Generation stopped.'
+          : 'Request timed out after 30s. Please try again.'
+      );
+    }
+    throw err instanceof Error ? err : new Error('Failed to stream response.');
+  } finally {
+    window.clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', onExternalAbort);
   }
 }
 

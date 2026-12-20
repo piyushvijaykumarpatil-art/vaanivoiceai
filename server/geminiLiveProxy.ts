@@ -118,7 +118,7 @@ export class GeminiLiveProxySession {
 
     const setupPayload = {
       setup: {
-        model: 'models/gemini-2.0-flash-exp',
+        model: 'models/gemini-live-1',
         generationConfig: {
           responseModalities: ['AUDIO'],
           speechConfig: {

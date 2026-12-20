@@ -59,56 +59,100 @@ export function evaluateMathExpression(expression: string): MathEvalResult {
 }
 
 /**
- * Tool declarations sent in the Gemini Live `setup` payload.
- * Combines Google Search grounding with exact math calculation and quiz tracking.
+ * Automatically disables Google Search grounding when studying an uploaded paper,
+ * in Explain Simply / Voice Quiz / Audio Revision modes, or for standard
+ * math/physics/coding/theory questions. Keeps grounding enabled only in Normal mode
+ * when live/current real-world information is requested.
  */
-export function getGeminiLiveTools() {
-  return [
-    { googleSearch: {} },
-    {
-      functionDeclarations: [
-        {
-          name: 'calculate_expression',
-          description:
-            'Evaluate arithmetic, algebraic, scientific, unit-conversion, or trigonometric expressions exactly using mathjs. Always call this tool whenever performing any math calculation instead of guessing.',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              expression: {
-                type: 'STRING',
-                description:
-                  'A valid mathjs expression, e.g. "245 * 38", "sqrt(144) + 2^5", "sin(45 deg)", "det([[1,2],[3,4]])", "derivative(\'x^2 + 3*x\', \'x\')".',
-              },
+export function shouldEnableGoogleSearch(
+  mode: StudyMode,
+  activeMaterial: StudyMaterial | null,
+  promptText?: string
+): boolean {
+  if (activeMaterial) return false;
+  if (mode !== 'normal') return false;
+
+  if (promptText) {
+    const lower = promptText.toLowerCase();
+    const isAcademic =
+      /\b(solve|derive|calculate|integral|derivative|matrix|equation|velocity|acceleration|ohm|newton|kirchhoff|theorem|python|javascript|typescript|java|c\+\+|react|sql|algorithm|complexity|big o|define|explain|difference between|write code|debug|mcq|question\s*\d+)\b/i.test(
+        lower
+      );
+    if (isAcademic) return false;
+
+    const needsLive =
+      /\b(today|latest|news|weather|temperature|score|live|current|now|right now|price|stock|ceo|president|prime minister|who won|release date|2025|2026|update|trending)\b/i.test(
+        lower
+      );
+    return needsLive;
+  }
+
+  return true;
+}
+
+/**
+ * Tool declarations sent in the Gemini Live `setup` payload.
+ * Combines optional Google Search grounding with exact math calculation and quiz tracking.
+ */
+export function getGeminiLiveTools(options?: {
+  mode?: StudyMode;
+  activeMaterial?: StudyMaterial | null;
+}) {
+  const enableSearch = shouldEnableGoogleSearch(
+    options?.mode || 'normal',
+    options?.activeMaterial || null
+  );
+
+  const tools: Array<Record<string, unknown>> = [];
+  if (enableSearch) {
+    tools.push({ googleSearch: {} });
+  }
+
+  tools.push({
+    functionDeclarations: [
+      {
+        name: 'calculate_expression',
+        description:
+          'Evaluate arithmetic, algebraic, scientific, unit-conversion, or trigonometric expressions exactly using mathjs. Always call this tool whenever performing any math calculation instead of guessing.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            expression: {
+              type: 'STRING',
+              description:
+                'A valid mathjs expression, e.g. "245 * 38", "sqrt(144) + 2^5", "sin(45 deg)", "det([[1,2],[3,4]])", "derivative(\'x^2 + 3*x\', \'x\')".',
             },
-            required: ['expression'],
           },
+          required: ['expression'],
         },
-        {
-          name: 'record_quiz_result',
-          description:
-            'Record quiz progress during Voice Quiz mode after grading a student answer. Call this to update the running score and log any weak topic the student missed.',
-          parameters: {
-            type: 'OBJECT',
-            properties: {
-              isCorrect: {
-                type: 'BOOLEAN',
-                description: 'Whether the student answered the question correctly.',
-              },
-              topic: {
-                type: 'STRING',
-                description: 'Short name of the concept or sub-topic tested.',
-              },
-              scoreDelta: {
-                type: 'NUMBER',
-                description: 'Points earned on this question (1 if correct, 0 if incorrect).',
-              },
+      },
+      {
+        name: 'record_quiz_result',
+        description:
+          'Record quiz progress during Voice Quiz mode after grading a student answer. Call this to update the running score and log any weak topic the student missed.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            isCorrect: {
+              type: 'BOOLEAN',
+              description: 'Whether the student answered the question correctly.',
             },
-            required: ['isCorrect', 'topic'],
+            topic: {
+              type: 'STRING',
+              description: 'Short name of the concept or sub-topic tested.',
+            },
+            scoreDelta: {
+              type: 'NUMBER',
+              description: 'Points earned on this question (1 if correct, 0 if incorrect).',
+            },
           },
+          required: ['isCorrect', 'topic'],
         },
-      ],
-    },
-  ];
+      },
+    ],
+  });
+
+  return tools;
 }
 
 function formatStudyMaterialContext(material: StudyMaterial): string {
@@ -165,12 +209,16 @@ export function buildGeminiLiveSystemInstruction(options: {
       ? `Language matching: Fluently understand and respond in English, Hindi, Marathi, or any Indian language the user speaks — always mirror the user's spoken language.`
       : `Preferred language: ${LANGUAGE_LABELS[language]}. Switch seamlessly if the user asks or speaks in another Indian language or English.`;
 
+  const searchEnabled = shouldEnableGoogleSearch(mode, activeMaterial);
+
   const base = [
     `You are Vaani — Imperial Edition, a warm, concise, accurate real-time voice & study AI companion created by Piyush (NIAT 1st Year Student).`,
     `Persona tone: ${personality}, voice style: ${voiceGender}.`,
     `Keep spoken replies natural, clear, well-paced, and free of markdown symbols (*, #, _).`,
     `Knowledge: You have broad expertise across mathematics, physics, chemistry, coding, computer science, history, and general knowledge.`,
-    `Tools: Always use googleSearch for live facts, news, or current events. Always call calculate_expression for ANY arithmetic, algebra, or scientific calculation so answers are exact.`,
+    searchEnabled
+      ? `Tools: Use googleSearch for live facts, news, or current events. Always call calculate_expression for ANY arithmetic, algebra, or scientific calculation so answers are exact.`
+      : `Tools: Web search is DISABLED in this paper-study mode for speed — answer directly from the active study material and physics/math principles, and always call calculate_expression for exact numerical calculations.`,
     langRule,
   ];
 

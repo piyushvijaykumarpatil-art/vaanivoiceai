@@ -12,7 +12,17 @@ import { useMemory } from './hooks/useMemory';
 import { useLiveVoice } from './hooks/useLiveVoice';
 import { useGeminiLive } from './hooks/useGeminiLive';
 import { listStudyMaterials } from './services/studyService';
-import { checkServerHealth, fetchSessionsFromDB, saveSessionToDB, deleteSessionFromDB, clearAllSessionsFromDB, saveSettingsToDB } from './services/apiService';
+import {
+  AttachedImageData,
+  checkServerHealth,
+  fetchSessionsFromDB,
+  saveSessionToDB,
+  deleteSessionFromDB,
+  clearAllSessionsFromDB,
+  saveSettingsToDB,
+  streamChatMessage,
+} from './services/apiService';
+import type { ChatDisplayMessage } from './components/ChatMessageList';
 import { Sparkles, CheckCircle2 } from 'lucide-react';
 
 const SETTINGS_STORAGE_KEY = 'vaani_user_settings';
@@ -50,7 +60,10 @@ export const App: React.FC = () => {
   const [activeMaterial, setActiveMaterial] = useState<StudyMaterial | null>(null);
   const [savedMaterials, setSavedMaterials] = useState<StudyMaterial[]>([]);
   const [typeOnlyMode, setTypeOnlyMode] = useState<boolean>(false);
-  const [liveTranscriptMessages, setLiveTranscriptMessages] = useState<TranscriptMessage[]>([]);
+  const [liveTranscriptMessages, setLiveTranscriptMessages] = useState<ChatDisplayMessage[]>([]);
+  const [attachedImage, setAttachedImage] = useState<AttachedImageData | null>(null);
+  const [isStreamingChat, setIsStreamingChat] = useState<boolean>(false);
+  const streamAbortRef = React.useRef<AbortController | null>(null);
 
   // Load saved study materials from Supabase / local cache on mount
   useEffect(() => {
@@ -276,17 +289,127 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleUnifiedSendPromptText = (text: string) => {
-    if (isLiveConnected && sendRealtimeText(text)) {
-      return;
-    }
-    // Preserve existing Type-to-Voice chat flow (with active study note context if loaded)
-    const contextualPrompt =
-      activeMaterial && studyMode !== 'normal'
-        ? `[Study Mode: ${studyMode} | Note: ${activeMaterial.title}]\nSummary: ${activeMaterial.summary.slice(0, 1200)}\nUser Question: ${text}`
-        : text;
-    sendPromptText(contextualPrompt);
-  };
+  const handleStopStreaming = useCallback(() => {
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+    setIsStreamingChat(false);
+  }, []);
+
+  const handleUnifiedSendPromptText = useCallback(
+    async (text: string) => {
+      const cleanText = text.trim();
+      if (!cleanText && !attachedImage) return;
+
+      // If in an active live voice session with NO attached image, send directly over Gemini Live WebSocket
+      if (isLiveConnected && !attachedImage && sendRealtimeText(cleanText)) {
+        return;
+      }
+
+      // Abort any previous in-flight stream
+      streamAbortRef.current?.abort();
+      const controller = new AbortController();
+      streamAbortRef.current = controller;
+
+      const userMsg: ChatDisplayMessage = {
+        id: `user_${Date.now()}`,
+        sender: 'user',
+        text: attachedImage ? `${cleanText} [Attached: ${attachedImage.filename || 'image'}]` : cleanText,
+        timestamp: new Date(),
+        language: settings.language,
+      };
+      const aiMsgId = `ai_${Date.now() + 1}`;
+      const aiPlaceholder: ChatDisplayMessage = {
+        id: aiMsgId,
+        sender: 'ai',
+        text: '',
+        timestamp: new Date(),
+        language: settings.language,
+        isPartial: true,
+      };
+
+      // Optimistic UI: append user message + streaming AI bubble immediately
+      setLiveTranscriptMessages((prev) => [...prev, userMsg, aiPlaceholder]);
+      setIsStreamingChat(true);
+
+      const imageToSend = attachedImage || undefined;
+      if (imageToSend) {
+        setAttachedImage(null);
+      }
+
+      const history = combinedTranscript
+        .filter((m) => !m.isPartial && !(m as ChatDisplayMessage).isError && m.text.trim())
+        .slice(-10)
+        .map((m) => ({
+          role: (m.sender === 'user' ? 'user' : 'model') as 'user' | 'model',
+          parts: [{ text: m.text }],
+        }));
+
+      const materialContext = activeMaterial
+        ? `Title: ${activeMaterial.title}\nSummary:\n${activeMaterial.summary.slice(0, 2500)}${
+            activeMaterial.extractedQuestions.length
+              ? `\nQuestions:\n${activeMaterial.extractedQuestions.slice(0, 25).join('\n')}`
+              : ''
+          }`
+        : undefined;
+
+      try {
+        const finalText = await streamChatMessage({
+          message: cleanText || 'Solve this attached exam paper question step-by-step.',
+          history,
+          language: settings.language,
+          personality: settings.personality,
+          studyMode,
+          hasActiveMaterial: Boolean(activeMaterial),
+          materialContext,
+          inlineData: imageToSend,
+          signal: controller.signal,
+          onChunk: (partial) => {
+            setLiveTranscriptMessages((prev) =>
+              prev.map((m) => (m.id === aiMsgId ? { ...m, text: partial, isPartial: true } : m))
+            );
+          },
+        });
+
+        const completedAi: ChatDisplayMessage = {
+          ...aiPlaceholder,
+          text: finalText,
+          isPartial: false,
+        };
+        setLiveTranscriptMessages((prev) =>
+          prev.map((m) => (m.id === aiMsgId ? completedAi : m))
+        );
+
+        // Non-blocking background sync to backend / Supabase
+        void handleSessionEnded([...combinedTranscript, userMsg, completedAi]);
+      } catch (err: unknown) {
+        const errorText =
+          err instanceof Error ? err.message : 'Failed to reach Gemini API.';
+        setLiveTranscriptMessages((prev) =>
+          prev.map((m) =>
+            m.id === aiMsgId
+              ? { ...m, text: errorText, isPartial: false, isError: true }
+              : m
+          )
+        );
+      } finally {
+        if (streamAbortRef.current === controller) {
+          streamAbortRef.current = null;
+          setIsStreamingChat(false);
+        }
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      attachedImage,
+      isLiveConnected,
+      sendRealtimeText,
+      settings.language,
+      settings.personality,
+      studyMode,
+      activeMaterial,
+      combinedTranscript,
+    ]
+  );
 
   const handleUnifiedInterrupt = () => {
     if (isLiveConnected) {
@@ -394,6 +517,8 @@ export const App: React.FC = () => {
             isLiveMuted={isLiveMuted}
             isBargeIn={isBargeIn}
             typeOnlyMode={typeOnlyMode}
+            isStreaming={isStreamingChat}
+            messages={combinedTranscript as ChatDisplayMessage[]}
             studyMode={studyMode}
             activeMaterial={activeMaterial}
             savedMaterials={savedMaterials}
@@ -405,7 +530,9 @@ export const App: React.FC = () => {
             onStudyModeChange={setStudyMode}
             onMaterialSelected={setActiveMaterial}
             onMaterialsChange={setSavedMaterials}
+            onImageAttached={setAttachedImage}
             onInterrupt={handleUnifiedInterrupt}
+            onStopStreaming={handleStopStreaming}
             onSendPromptText={handleUnifiedSendPromptText}
             onUpdateSettings={handleUpdateSettings}
             onOpenFeedback={() => setIsFeedbackOpen(true)}

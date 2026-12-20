@@ -12,11 +12,17 @@ interface ServerlessResponse {
   end: () => void;
 }
 
+interface InlineImagePayload {
+  mimeType?: string;
+  data?: string;
+}
+
 interface AnalyzeRequestBody {
   title?: string;
   rawText?: string;
   fileBase64?: string;
   mimeType?: string;
+  images?: InlineImagePayload[];
 }
 
 const ALLOWED_MIME_TYPES = new Set([
@@ -27,9 +33,11 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/webp',
 ]);
 
-// ~10 MB binary limit expressed as base64 character length (~13.4 MB)
 const MAX_BASE64_LENGTH = 14 * 1024 * 1024;
-const ANALYSIS_MODEL = 'gemini-2.5-flash';
+const MAX_IMAGES = 6;
+const PRIMARY_FAST_MODEL = 'gemini-2.5-flash-lite';
+const FALLBACK_FAST_MODEL = 'gemini-2.5-flash';
+const TIMEOUT_MS = 28000;
 
 function normalizeBody(rawBody: unknown): AnalyzeRequestBody {
   if (!rawBody) return {};
@@ -43,7 +51,7 @@ function normalizeBody(rawBody: unknown): AnalyzeRequestBody {
   return rawBody as AnalyzeRequestBody;
 }
 
-function cleanStringArray(value: unknown, maxItems = 50): string[] {
+function cleanStringArray(value: unknown, maxItems = 80): string[] {
   if (!Array.isArray(value)) return [];
   return value
     .map((item) => (typeof item === 'string' ? item.trim() : ''))
@@ -52,8 +60,12 @@ function cleanStringArray(value: unknown, maxItems = 50): string[] {
 }
 
 /**
- * Vercel serverless endpoint that analyzes uploaded PDFs, notes, or exam paper images
- * using Gemini and returns a structured summary, verbatim extracted questions, and topic tags.
+ * Fast two-step extraction endpoint for ALL study materials (math, physics, coding,
+ * theory, PDFs, exam paper photos).
+ *
+ * Uses a lightweight Flash model with thinking disabled and STRICTLY returns:
+ * short title/topic tags, concise bulleted summary, and extracted_questions verbatim.
+ * NEVER solves the entire paper in one blocking request.
  */
 export default async function handler(req: ServerlessRequest, res: ServerlessResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
@@ -73,8 +85,8 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    res.status(503).json({
-      error: 'GEMINI_API_KEY is not configured on the server.',
+    res.status(500).json({
+      error: 'GEMINI_API_KEY is not configured on Vercel',
       code: 'MISSING_API_KEY',
     });
     return;
@@ -85,9 +97,14 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
   const rawText = typeof body.rawText === 'string' ? body.rawText.trim() : '';
   const fileBase64 = typeof body.fileBase64 === 'string' ? body.fileBase64.trim() : '';
   const mimeType = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
+  const images = Array.isArray(body.images)
+    ? body.images
+        .filter((img) => img && typeof img.data === 'string' && img.data.trim().length > 0)
+        .slice(0, MAX_IMAGES)
+    : [];
 
-  if (!rawText && !fileBase64) {
-    res.status(400).json({ error: 'Provide either extracted rawText or a base64 file payload.' });
+  if (!rawText && !fileBase64 && images.length === 0) {
+    res.status(400).json({ error: 'Provide extracted rawText, a base64 file, or compressed page images.' });
     return;
   }
 
@@ -97,34 +114,38 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       return;
     }
     if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-      res.status(400).json({
-        error: 'Unsupported file type. Upload PDF, PNG, JPG, or WEBP files.',
-      });
+      res.status(400).json({ error: 'Unsupported file type. Upload PDF, PNG, JPG, or WEBP files.' });
       return;
     }
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
   try {
     const ai = new GoogleGenAI({ apiKey });
+    const hasClientText = rawText.length > 0;
 
     const parts: Array<Record<string, unknown>> = [
       {
         text: [
-          'You are an expert academic study-material analyzer for students preparing for exams.',
+          'You are a fast exam-paper and study-notes extractor.',
           `Document title: "${title}".`,
-          'Analyze the provided study notes, PDF text, or exam paper image and return strict JSON with:',
-          '1. "summary": A clean, structured, exam-ready bullet-point summary covering all core concepts, formulas, definitions, and takeaways.',
-          '2. "extractedQuestions": Every question found in the material copied VERBATIM (preserving numbering/wording). If no explicit questions exist in the notes, generate an empty array [].',
-          '3. "topicTags": 1 to 6 concise subject/topic tags (e.g., "Python", "Physics", "Calculus", "Web Dev", "DSA").',
-          '4. "rawText": Clean readable transcription of the material (only needed if the input is an image without rawText).',
+          'CRITICAL: DO NOT solve, answer, explain, or calculate ANY question. Extraction ONLY for maximum speed.',
+          'Return strict JSON with:',
+          '1. "title": Short clean title (3-8 words).',
+          '2. "summary": A concise 3-5 bullet overview of topics/sections covered (no solutions).',
+          '3. "extracted_questions": Every question copied VERBATIM (numbering, math/physics symbols, code, units intact). Empty array [] if none.',
+          '4. "topicTags": 1 to 5 short tags (e.g., "Physics", "Math", "Coding", "Theory", "Optics").',
+          hasClientText
+            ? '5. Do not repeat rawText.'
+            : '5. "rawText": Brief clean text transcription of the image/scanned pages.',
         ].join('\n'),
       },
     ];
 
-    if (rawText) {
-      parts.push({
-        text: `--- EXTRACTED DOCUMENT TEXT ---\n${rawText.slice(0, 60000)}`,
-      });
+    if (hasClientText) {
+      parts.push({ text: `--- DOCUMENT TEXT ---\n${rawText.slice(0, 45000)}` });
     }
 
     if (fileBase64 && mimeType) {
@@ -136,16 +157,27 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       });
     }
 
-    const response = await ai.models.generateContent({
-      model: ANALYSIS_MODEL,
+    for (const img of images) {
+      const normalizedMime = (img.mimeType || 'image/jpeg').toLowerCase();
+      if (!ALLOWED_MIME_TYPES.has(normalizedMime)) continue;
+      parts.push({
+        inlineData: {
+          mimeType: normalizedMime === 'image/jpg' ? 'image/jpeg' : normalizedMime,
+          data: img.data!.trim(),
+        },
+      });
+    }
+
+    const requestPayload = {
       contents: [{ role: 'user', parts }],
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
           properties: {
+            title: { type: Type.STRING },
             summary: { type: Type.STRING },
-            extractedQuestions: {
+            extracted_questions: {
               type: Type.ARRAY,
               items: { type: Type.STRING },
             },
@@ -153,42 +185,85 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
               type: Type.ARRAY,
               items: { type: Type.STRING },
             },
-            rawText: { type: Type.STRING },
+            ...(hasClientText ? {} : { rawText: { type: Type.STRING } }),
           },
-          required: ['summary', 'extractedQuestions', 'topicTags'],
+          required: ['summary', 'extracted_questions', 'topicTags'],
         },
-        temperature: 0.2,
+        temperature: 0.1,
+        maxOutputTokens: 2048,
+        thinkingConfig: { thinkingBudget: 0 },
+        abortSignal: controller.signal,
       },
-    });
+    };
+
+    let response;
+    try {
+      response = await ai.models.generateContent({
+        model: PRIMARY_FAST_MODEL,
+        ...requestPayload,
+      });
+    } catch (primaryErr) {
+      if (controller.signal.aborted) throw primaryErr;
+      console.warn(
+        `[api/analyze-study-material] ${PRIMARY_FAST_MODEL} failed, falling back to ${FALLBACK_FAST_MODEL}:`,
+        primaryErr instanceof Error ? primaryErr.message : primaryErr
+      );
+      response = await ai.models.generateContent({
+        model: FALLBACK_FAST_MODEL,
+        ...requestPayload,
+      });
+    }
 
     const responseText = response.text?.trim();
     if (!responseText) {
-      throw new Error('Gemini returned an empty analysis response.');
+      throw new Error('Gemini returned an empty extraction response.');
     }
 
     const parsed = JSON.parse(responseText) as {
+      title?: string;
       summary?: string;
+      extracted_questions?: unknown;
       extractedQuestions?: unknown;
       topicTags?: unknown;
       rawText?: string;
     };
 
-    const topicTags = cleanStringArray(parsed.topicTags, 8);
-    const extractedQuestions = cleanStringArray(parsed.extractedQuestions, 80);
-    const finalSummary = (parsed.summary || '').trim() || 'No summary could be generated.';
-    const finalRawText = rawText || (typeof parsed.rawText === 'string' ? parsed.rawText.trim() : '');
+    const topicTags = cleanStringArray(parsed.topicTags, 6);
+    const extractedQuestions = cleanStringArray(
+      parsed.extracted_questions ?? parsed.extractedQuestions,
+      80
+    );
+    const finalTitle = (parsed.title || title).trim().slice(0, 140) || title;
+    const finalSummary =
+      (parsed.summary || '').trim() || 'Uploaded study material ready for per-question solving.';
+    const finalRawText = hasClientText
+      ? rawText
+      : typeof parsed.rawText === 'string'
+      ? parsed.rawText.trim()
+      : '';
 
     res.status(200).json({
-      title,
+      title: finalTitle,
       topic: topicTags[0] || 'General Study',
       topicTags,
       summary: finalSummary,
+      extracted_questions: extractedQuestions,
       extractedQuestions,
-      rawText: finalRawText.slice(0, 80000),
+      rawText: finalRawText.slice(0, 60000),
+      modelUsed: PRIMARY_FAST_MODEL,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to analyze study material.';
+    const isAbort =
+      controller.signal.aborted ||
+      (err instanceof Error && (err.name === 'AbortError' || err.message.includes('aborted')));
+    const message = isAbort
+      ? 'Study material extraction timed out after 28s. Try a smaller image or PDF.'
+      : err instanceof Error
+      ? err.message
+      : 'Failed to analyze study material.';
     console.error('[api/analyze-study-material] Error:', message);
-    res.status(500).json({ error: message });
+    res.status(isAbort ? 504 : 500).json({ error: message });
+  } finally {
+    clearTimeout(timeout);
   }
 }

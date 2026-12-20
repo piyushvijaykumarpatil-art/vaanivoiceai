@@ -41,12 +41,15 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    res.status(503).json({
-      error: 'GEMINI_API_KEY is not configured on the server. Add it to your environment variables to enable Gemini Live voice.',
+    res.status(500).json({
+      error: 'GEMINI_API_KEY is not configured on Vercel',
       code: 'MISSING_API_KEY',
     });
     return;
   }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
 
   try {
     const now = Date.now();
@@ -63,6 +66,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
         uses: 1,
         newSessionExpireTime,
         expireTime,
+        abortSignal: controller.signal,
       },
     });
 
@@ -78,11 +82,18 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       expireTime,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to mint ephemeral Gemini Live token.';
+    const isAbort = err instanceof Error && (err.name === 'AbortError' || err.message.includes('aborted'));
+    const message = isAbort
+      ? 'Token request timed out after 25s. Please try again.'
+      : err instanceof Error
+      ? err.message
+      : 'Failed to mint ephemeral Gemini Live token.';
     console.error('[api/live-token] Error:', message);
-    res.status(500).json({
+    res.status(isAbort ? 504 : 500).json({
       error: message,
-      code: 'TOKEN_MINT_FAILED',
+      code: isAbort ? 'TIMEOUT' : 'TOKEN_MINT_FAILED',
     });
+  } finally {
+    clearTimeout(timeout);
   }
 }
