@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { AlertCircle, Loader2, Sparkles, User } from 'lucide-react';
 import type { TranscriptMessage } from '../types';
+import { RichMathText } from './RichMathText';
 
 export interface ChatDisplayMessage extends TranscriptMessage {
   isError?: boolean;
@@ -8,36 +9,6 @@ export interface ChatDisplayMessage extends TranscriptMessage {
 
 interface MessageBubbleProps {
   message: ChatDisplayMessage;
-}
-
-function renderMessageContent(text: string) {
-  const parts = text.split(/(```[\s\S]*?```)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('```') && part.endsWith('```')) {
-      const inner = part.slice(3, -3);
-      const newlineIdx = inner.indexOf('\n');
-      const code = newlineIdx >= 0 ? inner.slice(newlineIdx + 1) : inner;
-      const lang = newlineIdx >= 0 ? inner.slice(0, newlineIdx).trim() : '';
-      return (
-        <pre
-          key={idx}
-          className="my-2 overflow-x-auto rounded-xl bg-[#04060A] border border-slate-800 p-3 text-[12px] font-mono text-emerald-200 leading-relaxed"
-        >
-          {lang && (
-            <span className="block text-[10px] uppercase tracking-wider text-slate-500 mb-1">
-              {lang}
-            </span>
-          )}
-          <code>{code}</code>
-        </pre>
-      );
-    }
-    return (
-      <span key={idx} className="whitespace-pre-wrap">
-        {part}
-      </span>
-    );
-  });
 }
 
 /**
@@ -78,7 +49,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = React.memo(({ message }) => 
         }`}
       >
         {message.text ? (
-          renderMessageContent(message.text)
+          <RichMathText text={message.text} />
         ) : message.isPartial ? (
           <span className="inline-flex items-center gap-1.5 text-amber-300 text-xs">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />

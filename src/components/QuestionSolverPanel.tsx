@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, X, Loader2, StopCircle, Volume2, Zap } from 'lucide-react';
 import type { LanguageCode, StudyMaterial, StudyMode } from '../types';
 import { streamSolveQuestion } from '../services/studyService';
+import { RichMathText } from './RichMathText';
 
 interface QuestionSolverPanelProps {
   material: StudyMaterial;
@@ -177,9 +178,9 @@ export const QuestionSolverPanel: React.FC<QuestionSolverPanelProps> = ({
           {error ? (
             <p className="text-xs text-rose-300">{error}</p>
           ) : (
-            <div className="max-h-44 overflow-y-auto text-xs text-slate-200 whitespace-pre-wrap leading-relaxed pr-1">
+            <div className="max-h-52 overflow-y-auto text-xs text-slate-200 leading-relaxed pr-1">
               {solution ? (
-                solution
+                <RichMathText text={solution} />
               ) : isStreaming ? (
                 <span className="inline-flex items-center gap-1.5 text-amber-300">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

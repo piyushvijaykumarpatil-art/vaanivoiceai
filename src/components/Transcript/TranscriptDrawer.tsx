@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { TranscriptMessage } from '../../types';
 import { X, Copy, Trash2, Check, Sparkles, User, MessageSquare } from 'lucide-react';
+import { RichMathText } from '../RichMathText';
 
 interface TranscriptDrawerProps {
   isOpen: boolean;
@@ -132,7 +133,7 @@ export const TranscriptDrawer: React.FC<TranscriptDrawerProps> = ({
                     : 'bg-slate-800/80 text-slate-200 border border-slate-700/60 rounded-bl-none shadow-sm'
                 }`}
               >
-                {msg.text}
+                <RichMathText text={msg.text} />
               </div>
             </div>
           ))
