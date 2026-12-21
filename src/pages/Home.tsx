@@ -92,16 +92,49 @@ export const Home: React.FC<HomeProps> = ({
     <section className="relative min-h-[calc(100vh-56px)] w-full flex flex-col items-center justify-center px-4 py-6 overflow-hidden">
       {/* Non-interactive Background Layer */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        {/* Faint SVG concentric rings centered behind the orb */}
+        {/* Soft diagonal cosmic nebula glow behind the orb */}
+        <div
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[780px] h-[340px] -rotate-12 rounded-full blur-3xl opacity-40"
+          style={{
+            background: `radial-gradient(ellipse at center, var(--orb-glow), transparent 70%)`,
+          }}
+        />
+
+        {/* Faint SVG concentric rings + star constellations centered behind the orb */}
         <svg
-          viewBox="0 0 600 600"
+          viewBox="0 0 1200 720"
           fill="none"
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] sm:w-[680px] sm:h-[680px]"
+          className="absolute inset-0 w-full h-full object-cover"
           style={{ color: 'var(--linework)' }}
         >
-          <circle cx="300" cy="300" r="170" stroke="currentColor" strokeWidth="1" />
-          <circle cx="300" cy="300" r="230" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 7" />
-          <circle cx="300" cy="300" r="290" stroke="currentColor" strokeWidth="0.8" />
+          <circle cx="600" cy="360" r="190" stroke="currentColor" strokeWidth="1" />
+          <circle cx="600" cy="360" r="275" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 7" />
+          <circle cx="600" cy="360" r="370" stroke="currentColor" strokeWidth="0.8" />
+          <circle cx="600" cy="360" r="480" stroke="currentColor" strokeWidth="0.6" strokeDasharray="2 10" />
+
+          {/* Subtle constellation lines & stars */}
+          <polyline
+            points="160,520 265,455 340,485 415,410"
+            stroke="currentColor"
+            strokeWidth="0.8"
+          />
+          <polyline
+            points="820,240 910,175 985,220 1060,150"
+            stroke="currentColor"
+            strokeWidth="0.8"
+          />
+          {[
+            [160, 520],
+            [265, 455],
+            [340, 485],
+            [415, 410],
+            [820, 240],
+            [910, 175],
+            [985, 220],
+            [1060, 150],
+          ].map(([x, y], i) => (
+            <circle key={i} cx={x} cy={y} r="2.2" fill="var(--text-accent)" fillOpacity="0.45" />
+          ))}
         </svg>
 
         {/* Delicate geometric mandala linework in top-right and bottom-left corners */}

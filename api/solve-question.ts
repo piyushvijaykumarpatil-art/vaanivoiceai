@@ -23,8 +23,8 @@ interface SolveRequestBody {
   inlineData?: { mimeType?: string; data?: string };
 }
 
-const STREAM_MODEL = 'gemini-2.5-flash';
-const STREAM_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+const STREAM_MODEL = 'gemini-3.5-flash-lite';
+const STREAM_FALLBACK_MODEL = 'gemini-3.5-flash';
 const TIMEOUT_MS = 28000;
 
 function normalizeBody(rawBody: unknown): SolveRequestBody {

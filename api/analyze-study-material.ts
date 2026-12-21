@@ -35,8 +35,8 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const MAX_BASE64_LENGTH = 14 * 1024 * 1024;
 const MAX_IMAGES = 6;
-const PRIMARY_FAST_MODEL = 'gemini-2.5-flash-lite';
-const FALLBACK_FAST_MODEL = 'gemini-2.5-flash';
+const PRIMARY_FAST_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_FAST_MODEL = 'gemini-3.5-flash';
 const TIMEOUT_MS = 28000;
 
 function normalizeBody(rawBody: unknown): AnalyzeRequestBody {

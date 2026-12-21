@@ -102,6 +102,8 @@ function AppContent() {
   const [isSpeakingLocal, setIsSpeakingLocal] = useState(false);
 
   const chatAbortRef = useRef<AbortController | null>(null);
+  const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
+  const audioAbortRef = useRef<AbortController | null>(null);
   const { memories, setMemoryMode } = useMemory();
 
   const [sessionId] = useState<string>(() => {
@@ -209,6 +211,15 @@ function AppContent() {
   }, [liveError]);
 
   const stopBrowserSpeech = useCallback(() => {
+    audioAbortRef.current?.abort();
+    audioAbortRef.current = null;
+    if (audioPlayerRef.current) {
+      try {
+        audioPlayerRef.current.pause();
+        audioPlayerRef.current.src = '';
+      } catch {}
+      audioPlayerRef.current = null;
+    }
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -216,19 +227,77 @@ function AppContent() {
   }, []);
 
   const speakBrowserText = useCallback(
-    (rawText: string) => {
-      if (!('speechSynthesis' in window) || !rawText.trim()) return;
-      window.speechSynthesis.cancel();
+    async (rawText: string) => {
+      if (!rawText.trim()) return;
+      stopBrowserSpeech();
+
       const cleaned = rawText
         .replace(/\$\$[\s\S]*?\$\$/g, ' ')
         .replace(/\$[^$]*\$/g, ' ')
+        .replace(/```[\s\S]*?```/g, ' ')
         .replace(/[*#_`~[\]]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
-        .slice(0, 700);
+        .slice(0, 900);
       if (!cleaned) return;
+
+      // 1. Try studio neural Indian TTS (/api/tts via msedge-tts) first
+      const controller = new AbortController();
+      audioAbortRef.current = controller;
+      try {
+        setIsSpeakingLocal(true);
+        const res = await fetch('/api/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            text: cleaned,
+            language: settings.language === 'auto' ? 'en' : settings.language,
+            gender: settings.voiceGender || 'female',
+            rate: settings.voiceSpeed || 1.0,
+          }),
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          if (blob.size > 200 && !controller.signal.aborted) {
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            audio.playbackRate = Math.max(0.75, Math.min(1.5, settings.voiceSpeed || 1.0));
+            audioPlayerRef.current = audio;
+            audio.onended = () => {
+              URL.revokeObjectURL(url);
+              setIsSpeakingLocal(false);
+            };
+            audio.onerror = () => {
+              URL.revokeObjectURL(url);
+              setIsSpeakingLocal(false);
+            };
+            await audio.play();
+            return;
+          }
+        }
+      } catch {
+        if (controller.signal.aborted) {
+          setIsSpeakingLocal(false);
+          return;
+        }
+      }
+
+      // 2. Browser speechSynthesis fallback with explicit matching locale voice
+      if (!('speechSynthesis' in window)) {
+        setIsSpeakingLocal(false);
+        return;
+      }
+      const targetLocale = SPEECH_LOCALE[settings.language] || 'en-IN';
+      const langPrefix = targetLocale.split('-')[0].toLowerCase();
+      const voices = window.speechSynthesis.getVoices();
+      const matchedVoice =
+        voices.find((v) => v.lang.toLowerCase() === targetLocale.toLowerCase()) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix));
+
       const utter = new SpeechSynthesisUtterance(cleaned);
-      utter.lang = SPEECH_LOCALE[settings.language] || 'en-IN';
+      utter.lang = targetLocale;
+      if (matchedVoice) utter.voice = matchedVoice;
       utter.rate = settings.voiceSpeed || 1.0;
       utter.pitch = settings.voicePitch || 1.0;
       utter.onstart = () => setIsSpeakingLocal(true);
@@ -236,7 +305,7 @@ function AppContent() {
       utter.onerror = () => setIsSpeakingLocal(false);
       window.speechSynthesis.speak(utter);
     },
-    [settings.language, settings.voiceSpeed, settings.voicePitch]
+    [settings.language, settings.voiceGender, settings.voiceSpeed, settings.voicePitch, stopBrowserSpeech]
   );
 
   const handleToggleCall = useCallback(() => {

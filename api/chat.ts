@@ -35,8 +35,8 @@ interface ChatRequestBody {
   };
 }
 
-const PRIMARY_CHAT_MODEL = 'gemini-2.5-flash-lite';
-const FALLBACK_CHAT_MODEL = 'gemini-2.5-flash';
+const PRIMARY_CHAT_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_CHAT_MODEL = 'gemini-3.5-flash';
 const TIMEOUT_MS = 28000;
 
 function normalizeBody(rawBody: unknown): ChatRequestBody {
@@ -75,7 +75,7 @@ function shouldUseGoogleSearch(body: ChatRequestBody, message: string): boolean 
 /**
  * Real Gemini serverless chat endpoint with:
  * - Zero fake fallbacks (returns real HTTP error messages immediately)
- * - Valid fast Flash models (gemini-2.5-flash / gemini-2.5-flash-lite)
+ * - Valid fast Flash models (gemini-3.5-flash-lite / gemini-3.5-flash)
  * - 28s AbortController timeout
  * - Compressed image inlineData forwarding (mimeType + data)
  * - Smart Google Search grounding toggle
