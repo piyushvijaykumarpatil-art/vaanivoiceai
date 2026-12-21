@@ -136,10 +136,14 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = React.memo(
     const showStop = isStreaming || voiceState === 'SPEAKING';
 
     return (
-      <div className="w-full max-w-2xl mx-auto pb-3 pt-1">
+      <div className="w-full max-w-3xl mx-auto">
         <form
           onSubmit={handleSubmit}
-          className="relative w-full flex items-end gap-2 bg-[#0B0F17]/95 border border-amber-500/40 rounded-2xl p-2 sm:p-2.5 shadow-2xl backdrop-blur-2xl transition-colors focus-within:border-amber-400 focus-within:shadow-amber-500/20"
+          className="relative w-full flex items-end gap-2 rounded-2xl p-2 sm:p-2.5 shadow-xl backdrop-blur-2xl border transition-colors"
+          style={{
+            background: 'var(--surface-solid)',
+            borderColor: 'var(--border-strong)',
+          }}
         >
           {/* Study Material Uploader (PDF / PNG / JPG / WEBP, max 10 MB) */}
           <StudyUploader
@@ -177,8 +181,8 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = React.memo(
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             placeholder={placeholder}
-            style={{ maxHeight: `${MAX_TEXTAREA_HEIGHT}px` }}
-            className="flex-1 min-w-0 resize-none overflow-y-auto bg-transparent px-2 sm:px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none leading-snug"
+            style={{ maxHeight: `${MAX_TEXTAREA_HEIGHT}px`, color: 'var(--text-primary)' }}
+            className="flex-1 min-w-0 resize-none overflow-y-auto bg-transparent px-2 sm:px-3 py-2 text-sm placeholder:opacity-50 focus:outline-none leading-snug"
           />
 
           {showStop ? (
@@ -197,7 +201,7 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = React.memo(
             <button
               type="submit"
               disabled={!textInput.trim()}
-              className="h-9 px-3.5 sm:px-5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-bold text-xs flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-lg shadow-amber-500/25 hover:scale-105 cursor-pointer flex-shrink-0"
+              className="vaani-btn-primary h-9 px-3.5 sm:px-5 rounded-xl font-semibold text-xs flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-md cursor-pointer flex-shrink-0"
             >
               <span className="hidden sm:inline">{isLiveConnected ? 'Send' : 'Ask'}</span>
               <Send className="w-3.5 h-3.5" />

@@ -54,8 +54,12 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// REST Fallback Chat Endpoint
+// REST / Streaming Chat Endpoint (forwards images & stream requests directly to api/chat.ts)
 app.post('/api/chat', async (req, res) => {
+  if (req.body?.stream || req.body?.inlineData?.data) {
+    await chatStreamHandler(req as any, res as any);
+    return;
+  }
   try {
     const { message, text, history, personality, language, voiceGender, knowledgeDomain, memories, memoryMode, customApiKey } = req.body;
     const userMessage = message || text;

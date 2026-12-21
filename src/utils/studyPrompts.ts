@@ -16,6 +16,8 @@ const LANGUAGE_LABELS: Record<LanguageCode, string> = {
   ta: 'Tamil (தமிழ்)',
   bn: 'Bengali (বাংলা)',
   gu: 'Gujarati (ગુજરાતી)',
+  ml: 'Malayalam (മലയാളം)',
+  or: 'Odia (ଓଡ଼ିଆ)',
 };
 
 const MAX_SUMMARY_CHARS = 3500;

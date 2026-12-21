@@ -1,214 +1,170 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { UserSettings, ConversationSession, TranscriptMessage, StudyMaterial, StudyMode } from './types';
-import { Header } from './components/Navigation/Header';
-import { LandingPage } from './components/Pages/LandingPage';
-import { ConversationView } from './components/Pages/ConversationView';
-import { MemoryManager } from './components/Pages/MemoryManager';
-import { HistoryView } from './components/Pages/HistoryView';
-import { SettingsModal } from './components/Pages/SettingsModal';
-import { TranscriptDrawer } from './components/Transcript/TranscriptDrawer';
-import { FeedbackModal } from './components/Feedback/FeedbackModal';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { ThemeProvider } from './context/ThemeContext';
+import { Navbar, type AppRoute } from './components/Navbar';
+import { Home } from './pages/Home';
+import { ChatPage } from './pages/Chat';
+import { Voices } from './pages/Voices';
+import { About } from './pages/About';
+import { SettingsModal } from './components/SettingsModal';
+import { ModePalette } from './components/ModePalette';
+import { type ChatDisplayMessage } from './components/ChatMessageList';
 import { useMemory } from './hooks/useMemory';
-import { useLiveVoice } from './hooks/useLiveVoice';
 import { useGeminiLive } from './hooks/useGeminiLive';
-import { listStudyMaterials } from './services/studyService';
 import {
-  AttachedImageData,
   checkServerHealth,
-  fetchSessionsFromDB,
   saveSessionToDB,
-  deleteSessionFromDB,
-  clearAllSessionsFromDB,
-  saveSettingsToDB,
   streamChatMessage,
+  type AttachedImageData,
 } from './services/apiService';
-import type { ChatDisplayMessage } from './components/ChatMessageList';
-import { Sparkles, CheckCircle2 } from 'lucide-react';
+import {
+  analyzeAndSaveStudyFile,
+  listStudyMaterials,
+} from './services/studyService';
+import type { VaaniModeDefinition } from './config/modes';
+import type {
+  LanguageCode,
+  StudyMaterial,
+  StudyMode,
+  TranscriptMessage,
+  UserSettings,
+  VoiceState,
+} from './types';
 
-const SETTINGS_STORAGE_KEY = 'vaani_user_settings';
-const CONVERSATIONS_STORAGE_KEY = 'vaani_conversations';
+const SETTINGS_KEY = 'vaani_user_settings';
+const SESSION_KEY = 'vaani_active_session_id';
 
 const DEFAULT_SETTINGS: UserSettings = {
-  voiceGender: 'female',
   voice: 'Aoede',
+  voiceGender: 'female',
+  language: 'en',
+  personality: 'friendly',
+  knowledgeDomain: 'general',
+  theme: 'gold',
+  memoryMode: 'session',
   voiceSpeed: 1.0,
   voiceVolume: 1.0,
   voicePitch: 1.0,
-  language: 'auto',
-  personality: 'friendly',
-  knowledgeDomain: 'general',
-  memoryMode: 'session',
   emotionAwareness: true,
-  theme: 'gold',
-  showTranscriptByDefault: false,
+  showTranscriptByDefault: true,
   soundEffects: true,
-  autoDetectLanguage: true,
+  autoDetectLanguage: false,
   autoMute: false,
+  autoPlayReplies: true,
 };
 
-export const App: React.FC = () => {
-  // Navigation State
-  const [currentView, setCurrentView] = useState<'landing' | 'conversation' | 'memory' | 'history'>('landing');
-  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
-  const [isFeedbackOpen, setIsFeedbackOpen] = useState<boolean>(false);
-  const [isTranscriptOpen, setIsTranscriptOpen] = useState<boolean>(false);
-  const [hasServerKey, setHasServerKey] = useState<boolean>(false);
-  const [memoryToast, setMemoryToast] = useState<string | null>(null);
+function getRouteFromPath(pathname: string): AppRoute {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase();
+  if (clean === '/chat') return 'chat';
+  if (clean === '/voices') return 'voices';
+  if (clean === '/about') return 'about';
+  return 'home';
+}
 
-  // Study Mode & Saved Study Materials State
-  const [studyMode, setStudyMode] = useState<StudyMode>('normal');
-  const [activeMaterial, setActiveMaterial] = useState<StudyMaterial | null>(null);
-  const [savedMaterials, setSavedMaterials] = useState<StudyMaterial[]>([]);
-  const [typeOnlyMode, setTypeOnlyMode] = useState<boolean>(false);
-  const [liveTranscriptMessages, setLiveTranscriptMessages] = useState<ChatDisplayMessage[]>([]);
-  const [attachedImage, setAttachedImage] = useState<AttachedImageData | null>(null);
-  const [isStreamingChat, setIsStreamingChat] = useState<boolean>(false);
-  const streamAbortRef = React.useRef<AbortController | null>(null);
+const SPEECH_LOCALE: Record<LanguageCode, string> = {
+  auto: 'en-IN',
+  en: 'en-IN',
+  hi: 'hi-IN',
+  mr: 'mr-IN',
+  te: 'te-IN',
+  ta: 'ta-IN',
+  bn: 'bn-IN',
+  gu: 'gu-IN',
+  kn: 'kn-IN',
+  pa: 'pa-IN',
+  ml: 'ml-IN',
+  or: 'or-IN',
+};
 
-  // Load saved study materials from Supabase / local cache on mount
-  useEffect(() => {
-    listStudyMaterials().then((items) => {
-      if (items && items.length > 0) {
-        setSavedMaterials(items);
-      }
-    });
-  }, []);
+function AppContent() {
+  const [route, setRoute] = useState<AppRoute>(() => getRouteFromPath(window.location.pathname));
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [ghostMode, setGhostMode] = useState(false);
+  const [activeOsMode, setActiveOsMode] = useState<VaaniModeDefinition | null>(null);
 
-  // Settings State
+  const [hasServerKey, setHasServerKey] = useState(true);
   const [settings, setSettings] = useState<UserSettings>(() => {
     try {
-      const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      const saved = localStorage.getItem(SETTINGS_KEY);
       return saved ? { ...DEFAULT_SETTINGS, ...JSON.parse(saved) } : DEFAULT_SETTINGS;
     } catch {
       return DEFAULT_SETTINGS;
     }
   });
 
-  // History State
-  const [sessions, setSessions] = useState<ConversationSession[]>(() => {
-    try {
-      const saved = localStorage.getItem(CONVERSATIONS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+  const [studyMode, setStudyMode] = useState<StudyMode>('normal');
+  const [activeMaterial, setActiveMaterial] = useState<StudyMaterial | null>(null);
+  const [savedMaterials, setSavedMaterials] = useState<StudyMaterial[]>([]);
+  const [attachedImage, setAttachedImage] = useState<AttachedImageData | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [typeOnlyMode, setTypeOnlyMode] = useState(false);
+  const [messages, setMessages] = useState<ChatDisplayMessage[]>([]);
+  const [isSpeakingLocal, setIsSpeakingLocal] = useState(false);
+
+  const chatAbortRef = useRef<AbortController | null>(null);
+  const { memories, setMemoryMode } = useMemory();
+
+  const [sessionId] = useState<string>(() => {
+    const saved = localStorage.getItem(SESSION_KEY);
+    if (saved) return saved;
+    const newId = `session_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    localStorage.setItem(SESSION_KEY, newId);
+    return newId;
   });
 
-  // Load persistent sessions from backend DB on mount
-  useEffect(() => {
-    fetchSessionsFromDB().then((dbSessions) => {
-      if (dbSessions && dbSessions.length > 0) {
-        setSessions(dbSessions);
-        localStorage.setItem(CONVERSATIONS_STORAGE_KEY, JSON.stringify(dbSessions));
-      }
-    });
+  const navigate = useCallback((next: AppRoute) => {
+    setRoute(next);
+    const targetPath = next === 'home' ? '/' : `/${next}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
   }, []);
 
-  // Memory Hook
-  const {
-    memoryMode,
-    setMemoryMode,
-    memories,
-    addMemory,
-    updateMemory,
-    deleteMemory,
-    deleteAllMemories,
-    forgetEverything,
-  } = useMemory();
-
   useEffect(() => {
-    if (settings.memoryMode !== memoryMode) {
-      setSettings(prev => ({ ...prev, memoryMode }));
-    }
-  }, [memoryMode]);
-
-  const handleUpdateSettings = (newSettings: Partial<UserSettings>) => {
-    setSettings(prev => {
-      const updated = { ...prev, ...newSettings };
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(updated));
-      saveSettingsToDB(updated);
-      if (newSettings.memoryMode && newSettings.memoryMode !== memoryMode) {
-        setMemoryMode(newSettings.memoryMode);
-      }
-      return updated;
-    });
-  };
-
-  useEffect(() => {
-    checkServerHealth().then(res => {
-      setHasServerKey(res.hasApiKey);
-    });
-  }, []);
-
-  const handleMemorySuggested = (content: string) => {
-    if (memoryMode === 'long-term') {
-      addMemory(content);
-      setMemoryToast(`Saved memory: "${content}"`);
-      setTimeout(() => setMemoryToast(null), 4000);
-    }
-  };
-
-  const handleSessionEnded = async (transcript: TranscriptMessage[]) => {
-    if (memoryMode === 'no-memory' || transcript.length === 0) return;
-
-    const firstUserMsg = transcript.find(m => m.sender === 'user')?.text;
-    const title = firstUserMsg
-      ? firstUserMsg.length > 35
-        ? `${firstUserMsg.substring(0, 35)}...`
-        : firstUserMsg
-      : `Voice Session (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
-
-    const newSession: ConversationSession = {
-      id: `sess_${Date.now()}`,
-      title,
-      startedAt: transcript[0].timestamp.toString(),
-      endedAt: new Date().toISOString(),
-      durationSeconds: Math.max(10, Math.round(transcript.length * 4)),
-      language: settings.language,
-      personality: settings.personality,
-      messages: transcript,
-      messageCount: transcript.length,
+    const onPopState = () => {
+      setRoute(getRouteFromPath(window.location.pathname));
     };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
-    setSessions(prev => {
-      const updated = [newSession, ...prev];
-      localStorage.setItem(CONVERSATIONS_STORAGE_KEY, JSON.stringify(updated));
-      return updated;
+  // Global Ctrl+K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Persist user settings
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {}
+    setMemoryMode(ghostMode ? 'no-memory' : settings.memoryMode);
+  }, [settings, ghostMode, setMemoryMode]);
+
+  // Initial health & saved study materials check
+  useEffect(() => {
+    checkServerHealth().then((health) => {
+      setHasServerKey(health.hasApiKey);
     });
-
-    // Persist to backend database
-    await saveSessionToDB(newSession);
-  };
-
-  const {
-    voiceState,
-    isActive,
-    isMuted,
-    transcript,
-    currentEmotion,
-    connectionError,
-    micAnalyser,
-    outputAnalyser,
-    startSession,
-    stopSession,
-    toggleMute,
-    handleInterrupt,
-    sendPromptText,
-    clearTranscript,
-  } = useLiveVoice({
-    settings,
-    memories,
-    onMemorySuggested: handleMemorySuggested,
-    onSessionEnded: handleSessionEnded,
-  });
+    listStudyMaterials().then((mats) => {
+      setSavedMaterials(mats);
+    });
+  }, []);
 
   const handleLiveTranscriptUpdate = useCallback((msg: TranscriptMessage) => {
-    setLiveTranscriptMessages((prev) => {
+    setMessages((prev) => {
       const idx = prev.findIndex((m) => m.id === msg.id);
       if (idx >= 0) {
-        const updated = [...prev];
-        updated[idx] = msg;
-        return updated;
+        const next = [...prev];
+        next[idx] = { ...next[idx], ...msg };
+        return next;
       }
       return [...prev, msg];
     });
@@ -219,7 +175,6 @@ export const App: React.FC = () => {
     isLiveConnected,
     isLiveConnecting,
     isLiveMuted,
-    isBargeIn,
     liveError,
     liveMicAnalyser,
     liveOutputAnalyser,
@@ -238,368 +193,403 @@ export const App: React.FC = () => {
     onTranscriptUpdate: handleLiveTranscriptUpdate,
   });
 
-  // Merge existing text-chat transcripts with live Gemini voice transcripts chronologically
-  const combinedTranscript = [...transcript, ...liveTranscriptMessages].sort(
-    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-  );
-
-  // Sync live transcript turns into session history when call ends
-  const prevLiveConnectedRef = React.useRef(false);
   useEffect(() => {
-    if (prevLiveConnectedRef.current && !isLiveConnected && liveTranscriptMessages.length > 0) {
-      handleSessionEnded(liveTranscriptMessages);
+    if (liveError) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err_${Date.now()}`,
+          sender: 'ai',
+          text: `Voice connection issue: ${liveError}`,
+          timestamp: new Date(),
+          isError: true,
+        },
+      ]);
     }
-    prevLiveConnectedRef.current = isLiveConnected;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLiveConnected]);
+  }, [liveError]);
 
-  const effectiveVoiceState = isLiveConnected || isLiveConnecting || isBargeIn ? liveState : voiceState;
-  const effectiveMicAnalyser = isLiveConnected ? liveMicAnalyser : micAnalyser;
-  const effectiveOutputAnalyser = isLiveConnected ? liveOutputAnalyser : outputAnalyser;
-  const effectiveError = liveError || connectionError;
-
-  const handleStartTalking = () => {
-    setCurrentView('conversation');
-    if (!typeOnlyMode) {
-      connectLive();
-    } else {
-      startSession();
+  const stopBrowserSpeech = useCallback(() => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
     }
-  };
-
-  const handleToggleActive = () => {
-    if (isLiveConnected || isLiveConnecting) {
-      disconnectLive();
-    } else if (!typeOnlyMode) {
-      connectLive();
-    } else if (isActive) {
-      stopSession();
-    } else {
-      startSession();
-    }
-  };
-
-  const handleToggleTypeOnly = () => {
-    setTypeOnlyMode((prev) => {
-      const next = !prev;
-      if (next && (isLiveConnected || isLiveConnecting)) {
-        disconnectLive();
-      }
-      return next;
-    });
-  };
-
-  const handleStopStreaming = useCallback(() => {
-    streamAbortRef.current?.abort();
-    streamAbortRef.current = null;
-    setIsStreamingChat(false);
+    setIsSpeakingLocal(false);
   }, []);
 
-  const handleUnifiedSendPromptText = useCallback(
-    async (text: string, overrideImage?: AttachedImageData) => {
-      const cleanText = text.trim();
-      const activeImage = overrideImage || attachedImage;
-      if (!cleanText && !activeImage) return;
+  const speakBrowserText = useCallback(
+    (rawText: string) => {
+      if (!('speechSynthesis' in window) || !rawText.trim()) return;
+      window.speechSynthesis.cancel();
+      const cleaned = rawText
+        .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+        .replace(/\$[^$]*\$/g, ' ')
+        .replace(/[*#_`~[\]]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 700);
+      if (!cleaned) return;
+      const utter = new SpeechSynthesisUtterance(cleaned);
+      utter.lang = SPEECH_LOCALE[settings.language] || 'en-IN';
+      utter.rate = settings.voiceSpeed || 1.0;
+      utter.pitch = settings.voicePitch || 1.0;
+      utter.onstart = () => setIsSpeakingLocal(true);
+      utter.onend = () => setIsSpeakingLocal(false);
+      utter.onerror = () => setIsSpeakingLocal(false);
+      window.speechSynthesis.speak(utter);
+    },
+    [settings.language, settings.voiceSpeed, settings.voicePitch]
+  );
 
-      // If in an active live voice session with NO attached image, send directly over Gemini Live WebSocket
-      if (isLiveConnected && !activeImage && sendRealtimeText(cleanText)) {
-        return;
-      }
+  const handleToggleCall = useCallback(() => {
+    if (isLiveConnected || isLiveConnecting) {
+      disconnectLive();
+    } else {
+      connectLive();
+    }
+  }, [isLiveConnected, isLiveConnecting, connectLive, disconnectLive]);
 
-      // Abort any previous in-flight stream
-      streamAbortRef.current?.abort();
-      const controller = new AbortController();
-      streamAbortRef.current = controller;
+  const handleStopStreaming = useCallback(() => {
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = null;
+    setIsStreaming(false);
+    interruptLivePlayback();
+    stopBrowserSpeech();
+  }, [interruptLivePlayback, stopBrowserSpeech]);
 
-      const userMsg: ChatDisplayMessage = {
-        id: `user_${Date.now()}`,
-        sender: 'user',
-        text: activeImage
-          ? `${cleanText || 'Solve this attached question/paper step-by-step.'} [Image: ${activeImage.filename || 'photo'}]`
-          : cleanText,
-        timestamp: new Date(),
-        language: settings.language,
-      };
-      const aiMsgId = `ai_${Date.now() + 1}`;
-      const aiPlaceholder: ChatDisplayMessage = {
-        id: aiMsgId,
-        sender: 'ai',
-        text: '',
-        timestamp: new Date(),
-        language: settings.language,
-        isPartial: true,
-      };
+  const runStreamingChat = useCallback(
+    async (promptText: string, explicitImage?: AttachedImageData) => {
+      const trimmed = promptText.trim();
+      const imageToSend = explicitImage || attachedImage || undefined;
+      if (!trimmed && !imageToSend) return;
 
-      // Optimistic UI: append user message + streaming AI bubble immediately
-      setLiveTranscriptMessages((prev) => [...prev, userMsg, aiPlaceholder]);
-      setIsStreamingChat(true);
+      const userLabel =
+        trimmed || `Solve uploaded image${imageToSend?.filename ? ` (${imageToSend.filename})` : ''}`;
 
-      if (!overrideImage && attachedImage) {
-        setAttachedImage(null);
-      }
+      const userMsgId = `u_${Date.now()}`;
+      const botMsgId = `a_${Date.now() + 1}`;
 
-      const history = combinedTranscript
-        .filter((m) => !m.isPartial && !(m as ChatDisplayMessage).isError && m.text.trim())
+      const historyPayload = messages
+        .filter((m) => !m.isError && m.text.trim())
         .slice(-10)
         .map((m) => ({
           role: (m.sender === 'user' ? 'user' : 'model') as 'user' | 'model',
           parts: [{ text: m.text }],
         }));
 
-      const materialContext = activeMaterial
-        ? `Title: ${activeMaterial.title}\nSummary:\n${activeMaterial.summary.slice(0, 2500)}${
-            activeMaterial.extractedQuestions.length
-              ? `\nQuestions:\n${activeMaterial.extractedQuestions.slice(0, 25).join('\n')}`
-              : ''
-          }`
-        : undefined;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: userMsgId,
+          sender: 'user',
+          text: userLabel,
+          timestamp: new Date(),
+        },
+        {
+          id: botMsgId,
+          sender: 'ai',
+          text: '',
+          timestamp: new Date(),
+          isPartial: true,
+        },
+      ]);
+
+      if (!explicitImage && attachedImage) {
+        setAttachedImage(null);
+      }
+
+      chatAbortRef.current?.abort();
+      const controller = new AbortController();
+      chatAbortRef.current = controller;
+      setIsStreaming(true);
 
       try {
-        const finalText = await streamChatMessage({
-          message: cleanText || 'Solve the question(s) in this image clearly step-by-step.',
-          history,
+        const effectivePrompt = activeOsMode
+          ? `[Active Mode: ${activeOsMode.title} — ${activeOsMode.systemPrompt}]\n\n${trimmed}`
+          : trimmed;
+
+        const materialContext = activeMaterial
+          ? `Title: ${activeMaterial.title}\nTopic: ${activeMaterial.topic}\nSummary: ${activeMaterial.summary}\nQuestions:\n${activeMaterial.extractedQuestions
+              .slice(0, 20)
+              .map((q, i) => `${i + 1}. ${q}`)
+              .join('\n')}`
+          : undefined;
+
+        const fullReply = await streamChatMessage({
+          message: effectivePrompt || 'Please solve all visible questions step by step.',
+          history: historyPayload,
           language: settings.language,
           personality: settings.personality,
           studyMode,
           hasActiveMaterial: Boolean(activeMaterial),
           materialContext,
-          inlineData: activeImage || undefined,
+          inlineData: imageToSend,
           signal: controller.signal,
           onChunk: (partial) => {
-            setLiveTranscriptMessages((prev) =>
-              prev.map((m) => (m.id === aiMsgId ? { ...m, text: partial, isPartial: true } : m))
+            setMessages((prev) =>
+              prev.map((m) => (m.id === botMsgId ? { ...m, text: partial, isPartial: true } : m))
             );
           },
         });
 
-        const completedAi: ChatDisplayMessage = {
-          ...aiPlaceholder,
-          text: finalText,
-          isPartial: false,
-        };
-        setLiveTranscriptMessages((prev) =>
-          prev.map((m) => (m.id === aiMsgId ? completedAi : m))
+        setMessages((prev) =>
+          prev.map((m) => (m.id === botMsgId ? { ...m, text: fullReply, isPartial: false } : m))
         );
 
-        // Non-blocking background sync to backend / Supabase
-        void handleSessionEnded([...combinedTranscript, userMsg, completedAi]);
+        if ((settings.autoPlayReplies ?? true) && !typeOnlyMode && !isLiveConnected) {
+          speakBrowserText(fullReply);
+        }
+
+        if (!ghostMode && settings.memoryMode !== 'no-memory') {
+          const updatedMsgs: TranscriptMessage[] = [
+            ...messages.slice(-20),
+            { id: userMsgId, sender: 'user', text: userLabel, timestamp: new Date() },
+            { id: botMsgId, sender: 'ai', text: fullReply, timestamp: new Date() },
+          ];
+          void saveSessionToDB({
+            id: sessionId,
+            title: userLabel.slice(0, 48),
+            startedAt: new Date().toISOString(),
+            durationSeconds: 0,
+            language: settings.language,
+            personality: settings.personality,
+            messages: updatedMsgs,
+            messageCount: updatedMsgs.length,
+          }).catch(() => {});
+        }
       } catch (err: unknown) {
-        const errorText =
-          err instanceof Error ? err.message : 'Failed to reach Gemini API.';
-        setLiveTranscriptMessages((prev) =>
+        const msg =
+          err instanceof Error && err.name === 'AbortError'
+            ? 'Generation stopped.'
+            : err instanceof Error
+            ? err.message
+            : 'Request failed.';
+        setMessages((prev) =>
           prev.map((m) =>
-            m.id === aiMsgId
-              ? { ...m, text: errorText, isPartial: false, isError: true }
+            m.id === botMsgId
+              ? {
+                  ...m,
+                  text: msg,
+                  isPartial: false,
+                  isError: !(err instanceof Error && err.name === 'AbortError'),
+                }
               : m
           )
         );
       } finally {
-        if (streamAbortRef.current === controller) {
-          streamAbortRef.current = null;
-          setIsStreamingChat(false);
+        setIsStreaming(false);
+        if (chatAbortRef.current === controller) {
+          chatAbortRef.current = null;
         }
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       attachedImage,
-      isLiveConnected,
-      sendRealtimeText,
+      messages,
+      activeOsMode,
+      activeMaterial,
       settings.language,
       settings.personality,
+      settings.autoPlayReplies,
+      settings.memoryMode,
       studyMode,
-      activeMaterial,
-      combinedTranscript,
+      typeOnlyMode,
+      isLiveConnected,
+      ghostMode,
+      sessionId,
+      speakBrowserText,
     ]
   );
 
-  const handleInstantImageSolve = useCallback(
-    (img: AttachedImageData) => {
-      void handleUnifiedSendPromptText('Solve this clearly step-by-step.', img);
+  const handleUnifiedSend = useCallback(
+    (text: string) => {
+      if (isLiveConnected && !attachedImage && !typeOnlyMode) {
+        const sentLive = sendRealtimeText(text);
+        if (sentLive) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `u_${Date.now()}`,
+              sender: 'user',
+              text,
+              timestamp: new Date(),
+            },
+          ]);
+          return;
+        }
+      }
+      void runStreamingChat(text);
     },
-    [handleUnifiedSendPromptText]
+    [isLiveConnected, attachedImage, typeOnlyMode, sendRealtimeText, runStreamingChat]
   );
 
-  const handleUnifiedInterrupt = () => {
-    if (isLiveConnected) {
-      interruptLivePlayback();
-    } else {
-      handleInterrupt();
-    }
-  };
+  const handleInstantImageSolve = useCallback(
+    (image: AttachedImageData) => {
+      navigate('chat');
+      void runStreamingChat(
+        'Solve the questions shown in this image cleanly with step-by-step calculations and clear headings.',
+        image
+      );
+    },
+    [navigate, runStreamingChat]
+  );
 
-  const handleClearCombinedTranscript = () => {
-    clearTranscript();
-    setLiveTranscriptMessages([]);
-  };
+  const handleHomeFileUpload = useCallback(
+    async (file: File) => {
+      navigate('chat');
+      try {
+        const result = await analyzeAndSaveStudyFile(file);
+        setActiveMaterial(result.material);
+        setSavedMaterials((prev) => [
+          result.material,
+          ...prev.filter((m) => m.id !== result.material.id),
+        ]);
+      } catch (err: unknown) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `err_${Date.now()}`,
+            sender: 'ai',
+            text: err instanceof Error ? err.message : 'Failed to process uploaded file.',
+            timestamp: new Date(),
+            isError: true,
+          },
+        ]);
+      }
+    },
+    [navigate]
+  );
 
-  const handleDeleteSession = async (id: string) => {
-    setSessions(prev => {
-      const updated = prev.filter(s => s.id !== id);
-      localStorage.setItem(CONVERSATIONS_STORAGE_KEY, JSON.stringify(updated));
-      return updated;
+  const handleToggleGhostMode = useCallback(() => {
+    setGhostMode((prev) => {
+      const next = !prev;
+      if (!next) {
+        setMessages([]);
+      }
+      return next;
     });
-    await deleteSessionFromDB(id);
-  };
+  }, []);
 
-  const handleRenameSession = async (id: string, newTitle: string) => {
-    let targetSession: ConversationSession | undefined;
-    setSessions(prev => {
-      const updated = prev.map(s => {
-        if (s.id === id) {
-          targetSession = { ...s, title: newTitle };
-          return targetSession;
-        }
-        return s;
-      });
-      localStorage.setItem(CONVERSATIONS_STORAGE_KEY, JSON.stringify(updated));
-      return updated;
-    });
-    if (targetSession) {
-      await saveSessionToDB(targetSession);
-    }
-  };
+  const effectiveVoiceState: VoiceState = isStreaming
+    ? 'THINKING'
+    : isSpeakingLocal
+    ? 'SPEAKING'
+    : liveState;
 
-  const handleClearAllHistory = async () => {
-    setSessions([]);
-    localStorage.removeItem(CONVERSATIONS_STORAGE_KEY);
-    await clearAllSessionsFromDB();
-  };
-
-  const handleForgetConversation = () => {
-    handleClearCombinedTranscript();
-    disconnectLive();
-    stopSession();
-    setCurrentView('conversation');
-  };
+  const activeAnalyser =
+    liveState === 'SPEAKING' ? liveOutputAnalyser : liveMicAnalyser;
 
   return (
-    <div className={`min-h-screen theme-${settings.theme || 'gold'} text-slate-100 flex flex-col font-sans selection:bg-amber-500/30 selection:text-amber-200 transition-colors duration-500`}>
-      {/* Navigation Header */}
-      <Header
-        currentView={currentView}
-        onNavigate={setCurrentView}
+    <div className="min-h-screen flex flex-col">
+      <Navbar
+        currentRoute={route}
+        onNavigate={navigate}
         onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenFeedback={() => setIsFeedbackOpen(true)}
-        onToggleTranscript={() => setIsTranscriptOpen(!isTranscriptOpen)}
-        isTranscriptOpen={isTranscriptOpen}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
-        turnCount={combinedTranscript.length}
-        activeMaterial={activeMaterial}
-        onClearActiveMaterial={() => setActiveMaterial(null)}
+        onOpenCommandPalette={() => setIsPaletteOpen(true)}
+        ghostMode={ghostMode}
+        onToggleGhost={handleToggleGhostMode}
       />
 
-      {/* Memory Toast Alert */}
-      {memoryToast && (
-        <div className="fixed top-16 right-4 z-50 p-3.5 rounded-2xl bg-purple-500/20 border border-purple-500/40 backdrop-blur-md shadow-xl text-xs text-purple-200 flex items-center gap-2 animate-fade-in">
-          <CheckCircle2 className="w-4 h-4 text-purple-400" />
-          <span>{memoryToast}</span>
-        </div>
-      )}
-
-      {/* Main Content Area */}
       <main className="flex-1">
-        {currentView === 'landing' && (
-          <LandingPage
-            onStartTalking={handleStartTalking}
-            onOpenSettings={() => setIsSettingsOpen(true)}
-            onOpenFeedback={() => setIsFeedbackOpen(true)}
-            onNavigate={setCurrentView}
-            settings={settings}
-            onUpdateSettings={handleUpdateSettings}
+        {route === 'home' && (
+          <Home
+            language={settings.language}
+            voiceState={effectiveVoiceState}
+            analyserNode={activeAnalyser}
+            onChangeLanguage={(lang) => setSettings((s) => ({ ...s, language: lang }))}
+            onStartChat={() => navigate('chat')}
+            onSpeakWithMic={() => {
+              navigate('chat');
+              if (!isLiveConnected && !isLiveConnecting) {
+                connectLive();
+              }
+            }}
+            onSubmitPrompt={(prompt) => {
+              navigate('chat');
+              void handleUnifiedSend(prompt);
+            }}
+            onInstantImageShare={handleInstantImageSolve}
+            onUploadStudyFile={handleHomeFileUpload}
           />
         )}
 
-        {currentView === 'conversation' && (
-          <ConversationView
+        {route === 'chat' && (
+          <ChatPage
+            language={settings.language}
+            onLanguageChange={(lang) => setSettings((s) => ({ ...s, language: lang }))}
             voiceState={effectiveVoiceState}
-            isActive={isLiveConnected || isActive}
-            isMuted={isLiveConnected ? isLiveMuted : isMuted}
-            currentEmotion={currentEmotion}
-            connectionError={effectiveError}
-            settings={settings}
-            micAnalyser={effectiveMicAnalyser}
-            outputAnalyser={effectiveOutputAnalyser}
-            isLiveConnected={isLiveConnected}
-            isLiveConnecting={isLiveConnecting}
-            isLiveMuted={isLiveMuted}
-            isBargeIn={isBargeIn}
-            typeOnlyMode={typeOnlyMode}
-            isStreaming={isStreamingChat}
-            messages={combinedTranscript as ChatDisplayMessage[]}
+            analyserNode={activeAnalyser}
+            messages={messages}
+            activeModeTitle={activeOsMode?.title}
+            ghostMode={ghostMode}
             studyMode={studyMode}
+            onStudyModeChange={setStudyMode}
             activeMaterial={activeMaterial}
             savedMaterials={savedMaterials}
-            quizScore={quizScore}
-            weakTopics={weakTopics}
-            onToggleActive={handleToggleActive}
-            onToggleMute={isLiveConnected ? toggleLiveMute : toggleMute}
-            onToggleTypeOnly={handleToggleTypeOnly}
-            onStudyModeChange={setStudyMode}
             onMaterialSelected={setActiveMaterial}
             onMaterialsChange={setSavedMaterials}
             onImageAttached={setAttachedImage}
             onInstantImageSolve={handleInstantImageSolve}
-            onInterrupt={handleUnifiedInterrupt}
-            onStopStreaming={handleStopStreaming}
-            onSendPromptText={handleUnifiedSendPromptText}
-            onUpdateSettings={handleUpdateSettings}
-            onOpenFeedback={() => setIsFeedbackOpen(true)}
+            isLiveConnected={isLiveConnected}
+            isLiveConnecting={isLiveConnecting}
+            isLiveMuted={isLiveMuted}
+            typeOnlyMode={typeOnlyMode}
+            isStreaming={isStreaming}
+            onToggleCall={handleToggleCall}
+            onToggleMute={toggleLiveMute}
+            onToggleTypeOnly={() => setTypeOnlyMode((v) => !v)}
+            onSend={handleUnifiedSend}
+            onStop={handleStopStreaming}
+            onClearChat={() => setMessages([])}
+            onSpeakMessage={speakBrowserText}
+            onStopSpeaking={stopBrowserSpeech}
+            quizScore={quizScore}
+            weakTopicsCount={weakTopics.length}
           />
         )}
 
-        {currentView === 'memory' && (
-          <MemoryManager
-            memoryMode={memoryMode}
-            memories={memories}
-            onSetMemoryMode={setMemoryMode}
-            onAddMemory={addMemory}
-            onUpdateMemory={updateMemory}
-            onDeleteMemory={deleteMemory}
-            onDeleteAllMemories={deleteAllMemories}
-            onForgetEverything={() => {
-              forgetEverything();
-              setSessions([]);
-              handleClearCombinedTranscript();
-            }}
-            onForgetConversation={handleForgetConversation}
+        {route === 'voices' && (
+          <Voices
+            settings={settings}
+            onUpdateSettings={(next) => setSettings((s) => ({ ...s, ...next }))}
           />
         )}
 
-        {currentView === 'history' && (
-          <HistoryView
-            sessions={sessions}
-            onDeleteSession={handleDeleteSession}
-            onRenameSession={handleRenameSession}
-            onClearAllHistory={handleClearAllHistory}
-          />
-        )}
+        {route === 'about' && <About />}
       </main>
 
-      {/* Side Transcript Drawer */}
-      <TranscriptDrawer
-        isOpen={isTranscriptOpen}
-        onClose={() => setIsTranscriptOpen(false)}
-        transcript={combinedTranscript}
-        onClear={handleClearCombinedTranscript}
-      />
-
-      {/* Feedback & Share Modal */}
-      <FeedbackModal
-        isOpen={isFeedbackOpen}
-        onClose={() => setIsFeedbackOpen(false)}
-      />
-
-      {/* Settings Modal */}
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         settings={settings}
-        onSaveSettings={handleUpdateSettings}
+        onSaveSettings={(next) => setSettings((s) => ({ ...s, ...next }))}
         hasServerKey={hasServerKey}
+      />
+
+      <ModePalette
+        isOpen={isPaletteOpen}
+        onClose={() => setIsPaletteOpen(false)}
+        activeModeId={activeOsMode?.id || null}
+        onSelectMode={(mode) => {
+          setActiveOsMode(mode);
+          if (mode?.suggestedStudyMode) {
+            setStudyMode(mode.suggestedStudyMode);
+          }
+          if (mode) {
+            navigate('chat');
+          }
+        }}
+        ghostMode={ghostMode}
+        onToggleGhostMode={handleToggleGhostMode}
+        messages={messages}
+        onClearMemory={() => setMessages([])}
       />
     </div>
   );
-};
-export default App;
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
+  );
+}

@@ -1,199 +1,138 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Cinzel:wght@500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --bg-deep: #05070B;
-  --bg-surface: #0B0F17;
-  --theme-primary: #F59E0B;
-  --theme-glow: rgba(245, 158, 11, 0.35);
-  --theme-border: rgba(245, 158, 11, 0.25);
+/* =====================================================================
+   VAANI AI — 4-THEME CSS VARIABLE SYSTEM
+   Themes: plum (default) | emerald | sapphire | pearl
+   ===================================================================== */
+
+:root,
+[data-theme='plum'] {
+  --bg-start: #0c030e;
+  --bg-end: #16071b;
+  --surface: rgba(22, 9, 29, 0.55);
+  --surface-solid: #16091d;
+  --border: rgba(244, 162, 97, 0.2);
+  --text-primary: #f8fafc;
+  --text-heading: #f4a261;
+  --text-accent: #f4a261;
+  --text-muted: rgba(226, 149, 120, 0.7);
+  --btn-bg: #f4a261;
+  --btn-text: #100612;
+  --btn-hover: #e29578;
+  --orb-glow: rgba(244, 162, 97, 0.26);
+  --linework: rgba(244, 162, 97, 0.14);
 }
 
-/* Theme 1: 24K Champagne Gold & Obsidian (Default) */
-.theme-gold {
-  --bg-deep: #05070B;
-  --bg-surface: #0B0F17;
-  --theme-primary: #F59E0B;
-  --theme-glow: rgba(245, 158, 11, 0.35);
-  --theme-border: rgba(245, 158, 11, 0.25);
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.12) 0%, transparent 60%),
-    radial-gradient(circle at 100% 50%, rgba(16, 185, 129, 0.06) 0%, transparent 50%),
-    radial-gradient(circle at 0% 100%, rgba(217, 119, 6, 0.08) 0%, transparent 50%);
+[data-theme='emerald'] {
+  --bg-start: #04100d;
+  --bg-end: #0a1c16;
+  --surface: rgba(6, 26, 20, 0.55);
+  --surface-solid: #061a14;
+  --border: rgba(229, 193, 88, 0.2);
+  --text-primary: #f8fafc;
+  --text-heading: #e5c158;
+  --text-accent: #e5c158;
+  --text-muted: rgba(212, 175, 55, 0.7);
+  --btn-bg: #e5c158;
+  --btn-text: #05130f;
+  --btn-hover: #d4af37;
+  --orb-glow: rgba(16, 185, 129, 0.26);
+  --linework: rgba(229, 193, 88, 0.14);
 }
 
-/* Theme 2: Imperial Emerald & Sovereign Jade */
-.theme-emerald {
-  --bg-deep: #040A07;
-  --bg-surface: #07140E;
-  --theme-primary: #10B981;
-  --theme-glow: rgba(16, 185, 129, 0.4);
-  --theme-border: rgba(16, 185, 129, 0.3);
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.14) 0%, transparent 60%),
-    radial-gradient(circle at 100% 50%, rgba(52, 211, 153, 0.08) 0%, transparent 50%),
-    radial-gradient(circle at 0% 100%, rgba(5, 150, 105, 0.08) 0%, transparent 50%);
+[data-theme='sapphire'] {
+  --bg-start: #070a1a;
+  --bg-end: #0e1632;
+  --surface: rgba(11, 20, 47, 0.55);
+  --surface-solid: #0b142f;
+  --border: rgba(56, 189, 248, 0.22);
+  --text-primary: #f1f5f9;
+  --text-heading: #e2e8f0;
+  --text-accent: #38bdf8;
+  --text-muted: rgba(226, 232, 240, 0.7);
+  --btn-bg: #bae6fd;
+  --btn-text: #0a1024;
+  --btn-hover: #7dd3fc;
+  --orb-glow: rgba(56, 189, 248, 0.26);
+  --linework: rgba(148, 163, 184, 0.16);
 }
 
-/* Theme 3: Royal Sapphire & Celestial Blue */
-.theme-sapphire {
-  --bg-deep: #040714;
-  --bg-surface: #070F24;
-  --theme-primary: #3B82F6;
-  --theme-glow: rgba(59, 130, 246, 0.4);
-  --theme-border: rgba(59, 130, 246, 0.3);
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.15) 0%, transparent 60%),
-    radial-gradient(circle at 100% 50%, rgba(96, 165, 250, 0.08) 0%, transparent 50%),
-    radial-gradient(circle at 0% 100%, rgba(37, 99, 235, 0.08) 0%, transparent 50%);
-}
-
-/* Theme 4: Velvet Rose & Crimson Ruby */
-.theme-ruby {
-  --bg-deep: #0C0407;
-  --bg-surface: #17070F;
-  --theme-primary: #F43F5E;
-  --theme-glow: rgba(244, 63, 94, 0.4);
-  --theme-border: rgba(244, 63, 94, 0.3);
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(244, 63, 94, 0.15) 0%, transparent 60%),
-    radial-gradient(circle at 100% 50%, rgba(251, 113, 133, 0.08) 0%, transparent 50%),
-    radial-gradient(circle at 0% 100%, rgba(225, 29, 72, 0.08) 0%, transparent 50%);
-}
-
-/* Theme 5: Mystic Amethyst & Cyber Purple */
-.theme-amethyst {
-  --bg-deep: #080411;
-  --bg-surface: #120921;
-  --theme-primary: #A855F7;
-  --theme-glow: rgba(168, 85, 247, 0.4);
-  --theme-border: rgba(168, 85, 247, 0.3);
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.15) 0%, transparent 60%),
-    radial-gradient(circle at 100% 50%, rgba(192, 132, 252, 0.08) 0%, transparent 50%),
-    radial-gradient(circle at 0% 100%, rgba(147, 51, 234, 0.08) 0%, transparent 50%);
-}
-
-/* Theme 6: Cyber Titanium & Aurora Cyan */
-.theme-cyan {
-  --bg-deep: #030A0D;
-  --bg-surface: #06151B;
-  --theme-primary: #06B6D4;
-  --theme-glow: rgba(6, 182, 212, 0.4);
-  --theme-border: rgba(6, 182, 212, 0.3);
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.15) 0%, transparent 60%),
-    radial-gradient(circle at 100% 50%, rgba(34, 211, 238, 0.08) 0%, transparent 50%),
-    radial-gradient(circle at 0% 100%, rgba(8, 145, 178, 0.08) 0%, transparent 50%);
+[data-theme='pearl'] {
+  --bg-start: #f8fafc;
+  --bg-end: #eff6ff;
+  --surface: rgba(255, 255, 255, 0.85);
+  --surface-solid: #ffffff;
+  --border: rgba(30, 64, 175, 0.16);
+  --text-primary: #0f172a;
+  --text-heading: #1e3a8a;
+  --text-accent: #1e40af;
+  --text-muted: rgba(15, 23, 42, 0.65);
+  --btn-bg: #1e40af;
+  --btn-text: #ffffff;
+  --btn-hover: #1e3a8a;
+  --orb-glow: rgba(56, 189, 248, 0.22);
+  --linework: rgba(100, 116, 139, 0.16);
 }
 
 body {
   margin: 0;
-  background-color: var(--bg-deep);
-  color: #F8FAFC;
-  font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: linear-gradient(155deg, var(--bg-start) 0%, var(--bg-end) 100%);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  transition: background-color 0.5s ease;
+  transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease;
 }
 
-/* Royal Luxury Gold & Emerald Glassmorphism */
-.glass-royal {
-  background: var(--bg-surface);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  border: 1px solid var(--theme-border);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.08);
+.theme-transition {
+  transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease;
 }
 
-.glass-royal-hover:hover {
-  border-color: var(--theme-primary);
-  box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.8), 0 0 25px var(--theme-glow), inset 0 1px 2px rgba(255, 255, 255, 0.15);
+.font-display-serif {
+  font-family: 'Cormorant Garamond', Georgia, serif;
 }
 
-.glass-emerald {
-  background: rgba(10, 20, 18, 0.75);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(52, 211, 153, 0.15);
+.vaani-surface {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease;
 }
 
-/* 24K Gold Text Gradient */
-.gold-gradient-text {
-  background: linear-gradient(135deg, #FFFBEB 0%, #FDE68A 30%, #F59E0B 70%, #D97706 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.vaani-btn-primary {
+  background-color: var(--btn-bg);
+  color: var(--btn-text);
+  transition: background-color 200ms ease, transform 150ms ease, color 300ms ease;
 }
 
-.emerald-gradient-text {
-  background: linear-gradient(135deg, #ECFDF5 0%, #A7F3D0 30%, #10B981 70%, #047857 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.vaani-btn-primary:hover {
+  background-color: var(--btn-hover);
 }
 
-.sapphire-gradient-text {
-  background: linear-gradient(135deg, #EFF6FF 0%, #BFDBFE 30%, #3B82F6 70%, #1D4ED8 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.ruby-gradient-text {
-  background: linear-gradient(135deg, #FFF1F2 0%, #FECDD3 30%, #F43F5E 70%, #BE123C 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.amethyst-gradient-text {
-  background: linear-gradient(135deg, #FAF5FF 0%, #E9D5FF 30%, #A855F7 70%, #7E22CE 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.cyan-gradient-text {
-  background: linear-gradient(135deg, #ECFEFF 0%, #A5F3FC 30%, #06B6D4 70%, #0E7490 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-/* Royal Gold Shimmer */
-@keyframes gold-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
-.animate-gold-shimmer {
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0) 0%, rgba(253, 230, 138, 0.25) 50%, rgba(245, 158, 11, 0) 100%);
-  background-size: 200% 100%;
-  animation: gold-shimmer 3.5s infinite;
-}
-
-/* Custom Luxury Scrollbar */
+/* Custom sleek scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(5, 7, 11, 0.8);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(245, 158, 11, 0.25);
+  background: var(--border);
   border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(245, 158, 11, 0.6);
 }
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

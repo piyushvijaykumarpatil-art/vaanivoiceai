@@ -1,6 +1,18 @@
 export type VoiceState = 'IDLE' | 'CONNECTING' | 'LISTENING' | 'THINKING' | 'SPEAKING' | 'INTERRUPTED';
 
-export type LanguageCode = 'auto' | 'en' | 'hi' | 'mr' | 'te' | 'kn' | 'pa' | 'ta' | 'bn' | 'gu';
+export type LanguageCode =
+  | 'auto'
+  | 'en'
+  | 'hi'
+  | 'mr'
+  | 'te'
+  | 'kn'
+  | 'pa'
+  | 'ta'
+  | 'bn'
+  | 'gu'
+  | 'ml'
+  | 'or';
 
 export type VoiceGender = 'female' | 'male' | 'neutral';
 
@@ -90,6 +102,7 @@ export interface UserSettings {
   soundEffects: boolean;
   autoDetectLanguage: boolean;
   autoMute: boolean; // Automatically mutes mic after user speaks to avoid background noise
+  autoPlayReplies?: boolean;
 }
 
 export interface LiveAudioMessage {
