@@ -1,14 +1,15 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-export type VaaniThemeId = 'plum' | 'emerald' | 'sapphire' | 'pearl';
+export type VaaniThemeId = 'plum' | 'emerald' | 'amber' | 'mint';
 
 export interface ThemeConfig {
   id: VaaniThemeId;
   name: string;
   subtitle: string;
-  isLight: boolean;
-  bgStart: string;
-  bgEnd: string;
+  bgBase: string;
+  nebulaColors: [string, string, string];
+  navbarBg: string;
+  navbarBorder: string;
   surface: string;
   surfaceSolid: string;
   border: string;
@@ -29,138 +30,130 @@ export const VAANI_THEMES: Record<VaaniThemeId, ThemeConfig> = {
   plum: {
     id: 'plum',
     name: 'Deep Plum & Rose-Gold',
-    subtitle: 'Warm obsidian plum with rose-gold radiance',
-    isLight: false,
-    bgStart: '#0C030E',
-    bgEnd: '#16071B',
-    surface: 'rgba(22, 9, 29, 0.55)',
-    surfaceSolid: '#16091D',
-    border: 'rgba(244, 162, 97, 0.20)',
+    subtitle: 'Obsidian plum with warm rose-peach luminescence',
+    bgBase: '#0D0614',
+    nebulaColors: ['#3B1D5E', '#5B2A86', '#1F1233'],
+    navbarBg: 'rgba(18, 10, 26, 0.85)',
+    navbarBorder: 'rgba(244, 162, 130, 0.14)',
+    surface: 'rgba(18, 10, 26, 0.65)',
+    surfaceSolid: '#140B1E',
+    border: 'rgba(244, 169, 139, 0.22)',
     textPrimary: '#F8FAFC',
-    textHeading: '#F4A261',
-    textAccent: '#F4A261',
-    textMuted: 'rgba(226, 149, 120, 0.70)',
-    orbStops: ['#C084FC', '#F4A261', '#FF80B5'],
-    orbGlow: 'rgba(244, 162, 97, 0.28)',
-    buttonBg: '#F4A261',
-    buttonText: '#100612',
-    buttonHover: '#E29578',
-    linework: 'rgba(244, 162, 97, 0.14)',
-    dotColor: '#F4A261',
+    textHeading: '#F4A98B',
+    textAccent: '#F4A98B',
+    textMuted: 'rgba(244, 169, 139, 0.68)',
+    orbStops: ['#B084F5', '#D98CD8', '#F4A98B'],
+    orbGlow: 'rgba(217, 140, 216, 0.28)',
+    buttonBg: '#F4A98B',
+    buttonText: '#120816',
+    buttonHover: '#E89575',
+    linework: 'rgba(244, 169, 139, 0.16)',
+    dotColor: '#F4A98B',
   },
   emerald: {
     id: 'emerald',
     name: 'Deep Emerald & Champagne Gold',
-    subtitle: 'Dark forest jade with champagne gold accents',
-    isLight: false,
-    bgStart: '#04100D',
-    bgEnd: '#0A1C16',
-    surface: 'rgba(6, 26, 20, 0.55)',
-    surfaceSolid: '#061A14',
-    border: 'rgba(229, 193, 88, 0.20)',
+    subtitle: 'Deep forest jade with champagne gold accents',
+    bgBase: '#051310',
+    nebulaColors: ['#0E3B2E', '#145340', '#081F1A'],
+    navbarBg: 'rgba(6, 22, 18, 0.85)',
+    navbarBorder: 'rgba(229, 193, 104, 0.14)',
+    surface: 'rgba(6, 22, 18, 0.65)',
+    surfaceSolid: '#071B16',
+    border: 'rgba(240, 198, 110, 0.22)',
     textPrimary: '#F8FAFC',
-    textHeading: '#E5C158',
-    textAccent: '#E5C158',
-    textMuted: 'rgba(212, 175, 55, 0.70)',
-    orbStops: ['#10B981', '#34D399', '#E5C158'],
-    orbGlow: 'rgba(16, 185, 129, 0.28)',
-    buttonBg: '#E5C158',
-    buttonText: '#05130F',
-    buttonHover: '#D4AF37',
-    linework: 'rgba(229, 193, 88, 0.14)',
-    dotColor: '#10B981',
+    textHeading: '#F0C66E',
+    textAccent: '#F0C66E',
+    textMuted: 'rgba(240, 198, 110, 0.68)',
+    orbStops: ['#5EEAD4', '#2DD4BF', '#F0C66E'],
+    orbGlow: 'rgba(45, 212, 191, 0.26)',
+    buttonBg: '#F0C66E',
+    buttonText: '#061410',
+    buttonHover: '#E2B657',
+    linework: 'rgba(240, 198, 110, 0.16)',
+    dotColor: '#F0C66E',
   },
-  sapphire: {
-    id: 'sapphire',
-    name: 'Midnight Sapphire & Ice Silver',
-    subtitle: 'Deep celestial navy with electric cyan shimmer',
-    isLight: false,
-    bgStart: '#070A1A',
-    bgEnd: '#0E1632',
-    surface: 'rgba(11, 20, 47, 0.55)',
-    surfaceSolid: '#0B142F',
-    border: 'rgba(56, 189, 248, 0.22)',
+  amber: {
+    id: 'amber',
+    name: 'Obsidian & Molten Amber',
+    subtitle: 'Obsidian bronze with molten amber-gold radiance',
+    bgBase: '#0B0908',
+    nebulaColors: ['#3B2814', '#5C3B1A', '#1A120B'],
+    navbarBg: 'rgba(15, 12, 10, 0.85)',
+    navbarBorder: 'rgba(245, 180, 75, 0.14)',
+    surface: 'rgba(18, 13, 9, 0.68)',
+    surfaceSolid: '#140F0A',
+    border: 'rgba(245, 185, 82, 0.22)',
+    textPrimary: '#FAF5F0',
+    textHeading: '#F5B952',
+    textAccent: '#F5B952',
+    textMuted: 'rgba(245, 185, 82, 0.68)',
+    orbStops: ['#FBBF24', '#D97706', '#FDE68A'],
+    orbGlow: 'rgba(245, 185, 82, 0.28)',
+    buttonBg: '#F5B952',
+    buttonText: '#120C06',
+    buttonHover: '#E5A63E',
+    linework: 'rgba(245, 185, 82, 0.16)',
+    dotColor: '#F5B952',
+  },
+  mint: {
+    id: 'mint',
+    name: 'Midnight Teal & Luminous Mint',
+    subtitle: 'Midnight slate-teal with luminous mint glow',
+    bgBase: '#07131A',
+    nebulaColors: ['#0E3B4A', '#165363', '#091E28'],
+    navbarBg: 'rgba(8, 22, 30, 0.85)',
+    navbarBorder: 'rgba(110, 231, 183, 0.14)',
+    surface: 'rgba(8, 22, 30, 0.65)',
+    surfaceSolid: '#091B24',
+    border: 'rgba(110, 231, 183, 0.22)',
     textPrimary: '#F1F5F9',
-    textHeading: '#E2E8F0',
-    textAccent: '#38BDF8',
-    textMuted: 'rgba(226, 232, 240, 0.70)',
-    orbStops: ['#00F0FF', '#38BDF8', '#1D4ED8'],
-    orbGlow: 'rgba(56, 189, 248, 0.28)',
-    buttonBg: '#BAE6FD',
-    buttonText: '#0A1024',
-    buttonHover: '#7DD3FC',
-    linework: 'rgba(148, 163, 184, 0.16)',
-    dotColor: '#38BDF8',
-  },
-  pearl: {
-    id: 'pearl',
-    name: 'Arctic Pearl & Royal Cobalt',
-    subtitle: 'Crisp icy daylight with royal cobalt contrast',
-    isLight: true,
-    bgStart: '#F8FAFC',
-    bgEnd: '#EFF6FF',
-    surface: 'rgba(255, 255, 255, 0.85)',
-    surfaceSolid: '#FFFFFF',
-    border: 'rgba(30, 64, 175, 0.16)',
-    textPrimary: '#0F172A',
-    textHeading: '#1E3A8A',
-    textAccent: '#1E40AF',
-    textMuted: 'rgba(15, 23, 42, 0.65)',
-    orbStops: ['#1E40AF', '#38BDF8', '#FDE68A'],
-    orbGlow: 'rgba(56, 189, 248, 0.25)',
-    buttonBg: '#1E40AF',
-    buttonText: '#FFFFFF',
-    buttonHover: '#1E3A8A',
-    linework: 'rgba(100, 116, 139, 0.16)',
-    dotColor: '#1E40AF',
+    textHeading: '#6EE7B7',
+    textAccent: '#6EE7B7',
+    textMuted: 'rgba(186, 230, 253, 0.68)',
+    orbStops: ['#5EEAD4', '#6EE7B7', '#BAE6FD'],
+    orbGlow: 'rgba(94, 234, 212, 0.26)',
+    buttonBg: '#6EE7B7',
+    buttonText: '#06151B',
+    buttonHover: '#4ADE80',
+    linework: 'rgba(110, 231, 183, 0.16)',
+    dotColor: '#6EE7B7',
   },
 };
 
-export const THEME_ORDER: VaaniThemeId[] = ['plum', 'emerald', 'sapphire', 'pearl'];
-const THEME_STORAGE_KEY = 'vaani-theme';
+export const THEME_ORDER: VaaniThemeId[] = ['plum', 'emerald', 'amber', 'mint'];
 
 interface ThemeContextValue {
   theme: VaaniThemeId;
   themeConfig: ThemeConfig;
-  setTheme: (theme: VaaniThemeId) => void;
+  setTheme: (next: VaaniThemeId) => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
-
-function isValidTheme(val: unknown): val is VaaniThemeId {
-  return val === 'plum' || val === 'emerald' || val === 'sapphire' || val === 'pearl';
-}
+const ThemeContext = createContext<ThemeContextValue | null>(null);
+const THEME_STORAGE_KEY = 'vaani-theme';
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<VaaniThemeId>(() => {
     try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      return isValidTheme(saved) ? saved : 'plum';
-    } catch {
-      return 'plum';
-    }
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.classList.toggle('dark', theme !== 'pearl');
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
+      const saved = localStorage.getItem(THEME_STORAGE_KEY) as VaaniThemeId | null;
+      if (saved && saved in VAANI_THEMES) return saved;
     } catch {}
-  }, [theme]);
+    return 'plum';
+  });
 
   const setTheme = (next: VaaniThemeId) => {
     setThemeState(next);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {}
   };
 
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
   return (
-    <ThemeContext.Provider
-      value={{
-        theme,
-        themeConfig: VAANI_THEMES[theme],
-        setTheme,
-      }}
-    >
+    <ThemeContext.Provider value={{ theme, themeConfig: VAANI_THEMES[theme], setTheme }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -168,8 +161,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
-  if (!ctx) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
+  if (!ctx) throw new Error('useTheme must be used inside ThemeProvider');
   return ctx;
 }

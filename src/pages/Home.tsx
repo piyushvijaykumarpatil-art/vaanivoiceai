@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Mic, Paperclip, Send, Loader2 } from 'lucide-react';
+import { ArrowRight, Mic, Paperclip, Send, Search, Loader2 } from 'lucide-react';
 import type { LanguageCode, VoiceState } from '../types';
 import type { AttachedImageData } from '../services/apiService';
 import { compressImageToJpegBase64, validateStudyFile } from '../services/studyService';
+import { useTheme } from '../context/ThemeContext';
 import { VoiceOrb } from '../components/VoiceOrb';
 import { LanguageDropdown } from '../components/LanguageDropdown';
 
@@ -20,24 +21,57 @@ interface HomeProps {
 
 const MandalaCornerSvg: React.FC<{ className?: string }> = ({ className }) => (
   <svg
-    viewBox="0 0 240 240"
+    viewBox="0 0 320 320"
     fill="none"
     aria-hidden="true"
     className={className}
     style={{ color: 'var(--linework)' }}
   >
-    <circle cx="120" cy="120" r="110" stroke="currentColor" strokeWidth="1" strokeDasharray="4 6" />
-    <circle cx="120" cy="120" r="82" stroke="currentColor" strokeWidth="0.9" />
-    <circle cx="120" cy="120" r="54" stroke="currentColor" strokeWidth="0.8" strokeDasharray="2 5" />
-    <polygon points="120,14 212,120 120,226 28,120" stroke="currentColor" strokeWidth="0.8" />
-    <polygon points="45,45 195,45 195,195 45,195" stroke="currentColor" strokeWidth="0.7" />
+    <circle cx="160" cy="160" r="148" stroke="currentColor" strokeWidth="0.9" />
+    <circle cx="160" cy="160" r="134" stroke="currentColor" strokeWidth="0.7" strokeDasharray="3 5" />
+    <circle cx="160" cy="160" r="106" stroke="currentColor" strokeWidth="0.9" />
+    <circle cx="160" cy="160" r="76" stroke="currentColor" strokeWidth="0.8" />
+    <circle cx="160" cy="160" r="46" stroke="currentColor" strokeWidth="0.7" strokeDasharray="2 4" />
+    {/* 8-point sacred geometry star */}
+    <polygon points="160,18 282,230 38,230" stroke="currentColor" strokeWidth="0.85" />
+    <polygon points="160,302 38,90 282,90" stroke="currentColor" strokeWidth="0.85" />
+    <rect x="60" y="60" width="200" height="200" stroke="currentColor" strokeWidth="0.75" />
+    <rect
+      x="60"
+      y="60"
+      width="200"
+      height="200"
+      transform="rotate(45 160 160)"
+      stroke="currentColor"
+      strokeWidth="0.75"
+    />
+    {/* Radial spokes */}
+    <line x1="160" y1="4" x2="160" y2="316" stroke="currentColor" strokeWidth="0.6" />
+    <line x1="4" y1="160" x2="316" y2="160" stroke="currentColor" strokeWidth="0.6" />
+    <line x1="48" y1="48" x2="272" y2="272" stroke="currentColor" strokeWidth="0.6" />
+    <line x1="272" y1="48" x2="48" y2="272" stroke="currentColor" strokeWidth="0.6" />
   </svg>
 );
 
+const StarSparkle: React.FC<{ cx: number; cy: number; r?: number; color: string }> = ({
+  cx,
+  cy,
+  r = 6,
+  color,
+}) => (
+  <path
+    d={`M${cx} ${cy - r} L${cx + r * 0.25} ${cy - r * 0.25} L${cx + r} ${cy} L${cx + r * 0.25} ${cy + r * 0.25} L${cx} ${cy + r} L${cx - r * 0.25} ${cy + r * 0.25} L${cx - r} ${cy} L${cx - r * 0.25} ${cy - r * 0.25} Z`}
+    fill={color}
+    fillOpacity="0.85"
+  />
+);
+
 /**
- * Clean, uncluttered 100vh Home stage:
- * Eyebrow -> Serif heading "Vaani AI" -> Theme-reactive Orb ->
- * Collapsed Language Dropdown -> Action buttons -> Minimal prompt bar.
+ * 1:1 Reference-matched Home Hero:
+ * - Diagonal cosmic nebula wash + starfield + concentric orbital rings + corner mandalas
+ * - Clean single-screen 100vh stack:
+ *   LIVE CHAT & VOICE -> Vaani AI -> 3D Layered VoiceOrb ->
+ *   CHOOSE LANGUAGE -> Start Chat -> / Speak with Mic -> Minimal Prompt Bar
  */
 export const Home: React.FC<HomeProps> = ({
   language,
@@ -50,9 +84,12 @@ export const Home: React.FC<HomeProps> = ({
   onInstantImageShare,
   onUploadStudyFile,
 }) => {
+  const { themeConfig } = useTheme();
   const [promptText, setPromptText] = useState('');
   const [isProcessingFile, setIsProcessingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [nebula1, nebula2, nebula3] = themeConfig.nebulaColors;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,99 +126,126 @@ export const Home: React.FC<HomeProps> = ({
   };
 
   return (
-    <section className="relative min-h-[calc(100vh-56px)] w-full flex flex-col items-center justify-center px-4 py-6 overflow-hidden">
-      {/* Non-interactive Background Layer */}
+    <section className="relative h-[calc(100vh-3.5rem)] w-full flex flex-col items-center justify-center px-4 py-4 overflow-hidden">
+      {/* 3-Layer Non-interactive Cosmic Background */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        {/* Soft diagonal cosmic nebula glow behind the orb */}
+        {/* Layer 1: Diagonal Cosmic Nebula Wash */}
         <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[780px] h-[340px] -rotate-12 rounded-full blur-3xl opacity-40"
+          className="absolute -bottom-32 -left-32 w-[62vw] h-[55vh] rounded-full blur-[90px] opacity-65 -rotate-12"
           style={{
-            background: `radial-gradient(ellipse at center, var(--orb-glow), transparent 70%)`,
+            background: `radial-gradient(ellipse at center, ${nebula1}, transparent 72%)`,
+          }}
+        />
+        <div
+          className="absolute top-1/3 left-1/3 w-[52vw] h-[44vh] rounded-full blur-[95px] opacity-55 -rotate-12"
+          style={{
+            background: `radial-gradient(ellipse at center, ${nebula2}, transparent 72%)`,
+          }}
+        />
+        <div
+          className="absolute -top-24 -right-20 w-[55vw] h-[50vh] rounded-full blur-[90px] opacity-60 -rotate-12"
+          style={{
+            background: `radial-gradient(ellipse at center, ${nebula3}, transparent 72%)`,
           }}
         />
 
-        {/* Faint SVG concentric rings + star constellations centered behind the orb */}
+        {/* Layer 2: Concentric Orbital Rings, Starfield & Constellation Sparkles */}
         <svg
-          viewBox="0 0 1200 720"
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="xMidYMid slice"
           fill="none"
-          className="absolute inset-0 w-full h-full object-cover"
+          className="absolute inset-0 w-full h-full"
           style={{ color: 'var(--linework)' }}
         >
-          <circle cx="600" cy="360" r="190" stroke="currentColor" strokeWidth="1" />
-          <circle cx="600" cy="360" r="275" stroke="currentColor" strokeWidth="0.9" strokeDasharray="3 7" />
-          <circle cx="600" cy="360" r="370" stroke="currentColor" strokeWidth="0.8" />
-          <circle cx="600" cy="360" r="480" stroke="currentColor" strokeWidth="0.6" strokeDasharray="2 10" />
+          {/* Full concentric rings centered on the Voice Orb */}
+          <circle cx="720" cy="430" r="220" stroke="currentColor" strokeWidth="1" />
+          <circle cx="720" cy="430" r="325" stroke="currentColor" strokeWidth="0.9" />
+          <circle cx="720" cy="430" r="445" stroke="currentColor" strokeWidth="0.9" />
+          <circle cx="720" cy="430" r="575" stroke="currentColor" strokeWidth="0.75" />
 
-          {/* Subtle constellation lines & stars */}
+          {/* Faint constellation lines extending to top-right & bottom-left */}
           <polyline
-            points="160,520 265,455 340,485 415,410"
+            points="995,210 1090,305 1185,265 1295,180"
             stroke="currentColor"
-            strokeWidth="0.8"
+            strokeWidth="0.9"
           />
           <polyline
-            points="820,240 910,175 985,220 1060,150"
+            points="165,710 265,645 345,675 430,585"
             stroke="currentColor"
-            strokeWidth="0.8"
+            strokeWidth="0.9"
           />
+
+          {/* 4-point star sparkles at key constellation nodes */}
+          <StarSparkle cx={995} cy={210} r={7} color={themeConfig.textAccent} />
+          <StarSparkle cx={1090} cy={305} r={8} color={themeConfig.textAccent} />
+          <StarSparkle cx={265} cy={645} r={7} color={themeConfig.textAccent} />
+
+          {/* Sparse tiny starfield dots */}
           {[
-            [160, 520],
-            [265, 455],
-            [340, 485],
-            [415, 410],
-            [820, 240],
-            [910, 175],
-            [985, 220],
-            [1060, 150],
+            [180, 190],
+            [290, 310],
+            [420, 150],
+            [560, 220],
+            [880, 140],
+            [1020, 480],
+            [1210, 560],
+            [1140, 720],
+            [510, 740],
+            [140, 520],
           ].map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r="2.2" fill="var(--text-accent)" fillOpacity="0.45" />
+            <circle key={i} cx={x} cy={y} r="1.4" fill="#FFFFFF" fillOpacity="0.32" />
           ))}
         </svg>
 
-        {/* Delicate geometric mandala linework in top-right and bottom-left corners */}
-        <MandalaCornerSvg className="absolute -top-24 -right-24 w-72 h-72 sm:w-96 sm:h-96 opacity-90" />
-        <MandalaCornerSvg className="absolute -bottom-24 -left-24 w-72 h-72 sm:w-96 sm:h-96 opacity-90" />
+        {/* Layer 3: Crisp Sacred Geometry Corner Mandalas */}
+        <MandalaCornerSvg className="absolute -top-20 -right-20 w-72 h-72 sm:w-[340px] sm:h-[340px] opacity-95" />
+        <MandalaCornerSvg className="absolute -bottom-24 -left-24 w-72 h-72 sm:w-[340px] sm:h-[340px] opacity-95" />
       </div>
 
-      {/* Centered Hero Stage */}
-      <div className="relative z-10 w-full max-w-xl mx-auto flex flex-col items-center text-center gap-4 sm:gap-5">
-        {/* 1. Small uppercase tracked eyebrow label */}
+      {/* Centered Hero Stack (Fits cleanly inside 100vh) */}
+      <div className="relative z-10 w-full max-w-xl mx-auto flex flex-col items-center text-center gap-3 sm:gap-3.5">
+        {/* 1. Eyebrow */}
         <p
-          className="text-[11px] font-semibold uppercase tracking-[0.28em]"
-          style={{ color: 'var(--text-muted)' }}
+          className="text-[11px] font-medium uppercase tracking-[0.22em]"
+          style={{ color: 'rgba(248, 250, 252, 0.72)' }}
         >
           LIVE CHAT &amp; VOICE
         </p>
 
-        {/* 2. Clean serif display heading */}
+        {/* 2. Main Serif Heading */}
         <h1
-          className="font-display-serif text-5xl sm:text-6xl font-semibold tracking-tight leading-none"
+          className="font-display-serif text-5xl sm:text-[60px] font-medium tracking-tight leading-none"
           style={{ color: 'var(--text-heading)' }}
         >
           Vaani AI
         </h1>
 
-        {/* 3. Interactive Animated Orb */}
-        <div className="my-1">
-          <VoiceOrb voiceState={voiceState} analyserNode={analyserNode} size={196} />
+        {/* 3. 3D Layered Voice Orb */}
+        <div className="-my-1 flex items-center justify-center">
+          <VoiceOrb
+            voiceState={voiceState}
+            analyserNode={analyserNode}
+            size={180}
+          />
         </div>
 
         {/* 4. Compact Language Dropdown */}
         <div className="flex flex-col items-center gap-1.5">
           <span
             className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-            style={{ color: 'var(--text-muted)' }}
+            style={{ color: 'rgba(248, 250, 252, 0.65)' }}
           >
             CHOOSE LANGUAGE
           </span>
           <LanguageDropdown value={language} onChange={onChangeLanguage} />
         </div>
 
-        {/* 5. Action Button Row */}
-        <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
+        {/* 5. Action Button Row (Rounded Rectangles — rounded-lg) */}
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
           <button
             type="button"
             onClick={onStartChat}
-            className="vaani-btn-primary px-6 py-2.5 rounded-full text-sm font-semibold inline-flex items-center gap-2 shadow-lg cursor-pointer"
+            className="vaani-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs sm:text-sm font-semibold shadow-lg cursor-pointer"
           >
             <span>Start Chat</span>
             <ArrowRight className="w-4 h-4" />
@@ -190,72 +254,72 @@ export const Home: React.FC<HomeProps> = ({
           <button
             type="button"
             onClick={onSpeakWithMic}
-            className="px-5 py-2.5 rounded-full text-sm font-medium border vaani-surface inline-flex items-center gap-2 cursor-pointer transition-transform hover:scale-[1.02]"
-            style={{ color: 'var(--text-primary)' }}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs sm:text-sm font-medium border border-white/20 bg-white/5 hover:bg-white/10 text-white transition-colors cursor-pointer"
           >
-            <Mic className="w-4 h-4" style={{ color: 'var(--text-accent)' }} />
             <span>Speak with Mic</span>
+            <Mic className="w-3.5 h-3.5" style={{ color: 'var(--text-accent)' }} />
           </button>
         </div>
 
-        {/* 6. Single Minimal Prompt Bar */}
+        {/* 6. Minimal Prompt Bar */}
         <form
           onSubmit={handleSubmit}
-          className="w-full max-w-lg mt-1 flex items-center gap-2 rounded-full border vaani-surface px-3 py-1.5 shadow-xl"
+          className="w-full max-w-[460px] mt-1 flex items-center gap-2 rounded-lg border border-white/15 bg-black/35 backdrop-blur-md px-3.5 py-2 transition-colors focus-within:border-white/30"
         >
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf,application/pdf,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-            className="hidden"
+            accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
             onChange={handleFileChange}
+            className="hidden"
           />
 
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isProcessingFile}
-            title="Attach exam paper photo or PDF"
-            aria-label="Attach file or image"
-            className="p-2 rounded-full hover:opacity-100 opacity-75 transition-opacity cursor-pointer"
-            style={{ color: 'var(--text-accent)' }}
-          >
-            {isProcessingFile ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Paperclip className="w-4 h-4" />
-            )}
-          </button>
+          <Search className="w-3.5 h-3.5 shrink-0 text-white/40" />
 
           <input
             type="text"
             value={promptText}
             onChange={(e) => setPromptText(e.target.value)}
-            placeholder="Ask anything..."
-            aria-label="Ask anything"
-            className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none py-1.5"
-            style={{ color: 'var(--text-primary)' }}
+            placeholder='Ask anything... (e.g., "What is today&#39;s Tithi and Panchang?")'
+            className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm text-white placeholder:text-white/45 focus:outline-none"
           />
 
-          <button
-            type="button"
-            onClick={onSpeakWithMic}
-            title="Speak with Mic"
-            aria-label="Speak with Mic"
-            className="p-2 rounded-full hover:opacity-100 opacity-75 transition-opacity cursor-pointer"
-            style={{ color: 'var(--text-accent)' }}
-          >
-            <Mic className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onSpeakWithMic}
+              aria-label="Voice input"
+              title="Speak with Mic"
+              className="p-1.5 rounded-md text-white/50 hover:text-[var(--text-accent)] transition-colors cursor-pointer"
+            >
+              <Mic className="w-3.5 h-3.5" />
+            </button>
 
-          <button
-            type="submit"
-            disabled={!promptText.trim()}
-            aria-label="Send prompt"
-            className="vaani-btn-primary p-2 rounded-full disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <Send className="w-3.5 h-3.5" />
-          </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isProcessingFile}
+              aria-label="Attach PDF or image"
+              title="Attach PDF or image"
+              className="p-1.5 rounded-md text-white/50 hover:text-[var(--text-accent)] transition-colors cursor-pointer"
+            >
+              {isProcessingFile ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Paperclip className="w-3.5 h-3.5" />
+              )}
+            </button>
+
+            <button
+              type="submit"
+              disabled={!promptText.trim()}
+              aria-label="Send prompt"
+              title="Send"
+              className="p-1.5 rounded-md text-white/50 hover:text-[var(--text-accent)] disabled:opacity-35 transition-colors cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </form>
       </div>
     </section>

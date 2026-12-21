@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, Globe } from 'lucide-react';
 import type { LanguageCode } from '../types';
 
 export interface LanguageOption {
@@ -62,14 +62,17 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`inline-flex items-center justify-between gap-2 rounded-full border vaani-surface cursor-pointer ${
-          compact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-xs sm:text-sm min-w-[190px]'
+        className={`inline-flex items-center justify-between gap-2.5 rounded-md border vaani-surface cursor-pointer ${
+          compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2 text-xs sm:text-sm min-w-[190px]'
         }`}
         style={{ color: 'var(--text-primary)' }}
       >
-        <span className="truncate font-medium">{selected.label}</span>
+        <span className="inline-flex items-center gap-2 truncate font-medium">
+          <Globe className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-accent)' }} />
+          <span className="truncate">{selected.label}</span>
+        </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`w-3.5 h-3.5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
           style={{ color: 'var(--text-accent)' }}
         />
       </button>
@@ -80,7 +83,7 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
           aria-label="Choose Language"
           className={`absolute z-50 ${
             dropUp ? 'bottom-full mb-2' : 'top-full mt-2'
-          } left-1/2 -translate-x-1/2 w-56 max-h-64 overflow-y-auto rounded-2xl border p-1.5 shadow-2xl backdrop-blur-2xl`}
+          } left-1/2 -translate-x-1/2 w-56 max-h-64 overflow-y-auto rounded-lg border p-1.5 shadow-2xl backdrop-blur-2xl`}
           style={{
             backgroundColor: 'var(--surface-solid)',
             borderColor: 'var(--border)',

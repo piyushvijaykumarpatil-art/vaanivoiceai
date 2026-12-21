@@ -3,83 +3,90 @@
 @tailwind utilities;
 
 /* =====================================================================
-   VAANI AI — 4-THEME CSS VARIABLE SYSTEM
-   Themes: plum (default) | emerald | sapphire | pearl
+   VAANI AI — 4 DARK COSMIC THEMES
+   Themes: plum (default) | emerald | amber | mint
    ===================================================================== */
 
 :root,
 [data-theme='plum'] {
-  --bg-start: #0c030e;
-  --bg-end: #16071b;
-  --surface: rgba(22, 9, 29, 0.55);
-  --surface-solid: #16091d;
-  --border: rgba(244, 162, 97, 0.2);
+  --bg-base: #0d0614;
+  --navbar-bg: rgba(18, 10, 26, 0.85);
+  --navbar-border: rgba(244, 162, 130, 0.14);
+  --surface: rgba(18, 10, 26, 0.65);
+  --surface-solid: #140b1e;
+  --border: rgba(244, 169, 139, 0.22);
+  --border-strong: rgba(244, 169, 139, 0.36);
   --text-primary: #f8fafc;
-  --text-heading: #f4a261;
-  --text-accent: #f4a261;
-  --text-muted: rgba(226, 149, 120, 0.7);
-  --btn-bg: #f4a261;
-  --btn-text: #100612;
-  --btn-hover: #e29578;
-  --orb-glow: rgba(244, 162, 97, 0.26);
-  --linework: rgba(244, 162, 97, 0.14);
+  --text-heading: #f4a98b;
+  --text-accent: #f4a98b;
+  --text-muted: rgba(244, 169, 139, 0.68);
+  --btn-bg: #f4a98b;
+  --btn-text: #120816;
+  --btn-hover: #e89575;
+  --orb-glow: rgba(217, 140, 216, 0.28);
+  --linework: rgba(244, 169, 139, 0.16);
 }
 
 [data-theme='emerald'] {
-  --bg-start: #04100d;
-  --bg-end: #0a1c16;
-  --surface: rgba(6, 26, 20, 0.55);
-  --surface-solid: #061a14;
-  --border: rgba(229, 193, 88, 0.2);
+  --bg-base: #051310;
+  --navbar-bg: rgba(6, 22, 18, 0.85);
+  --navbar-border: rgba(229, 193, 104, 0.14);
+  --surface: rgba(6, 22, 18, 0.65);
+  --surface-solid: #071b16;
+  --border: rgba(240, 198, 110, 0.22);
+  --border-strong: rgba(240, 198, 110, 0.36);
   --text-primary: #f8fafc;
-  --text-heading: #e5c158;
-  --text-accent: #e5c158;
-  --text-muted: rgba(212, 175, 55, 0.7);
-  --btn-bg: #e5c158;
-  --btn-text: #05130f;
-  --btn-hover: #d4af37;
-  --orb-glow: rgba(16, 185, 129, 0.26);
-  --linework: rgba(229, 193, 88, 0.14);
+  --text-heading: #f0c66e;
+  --text-accent: #f0c66e;
+  --text-muted: rgba(240, 198, 110, 0.68);
+  --btn-bg: #f0c66e;
+  --btn-text: #061410;
+  --btn-hover: #e2b657;
+  --orb-glow: rgba(45, 212, 191, 0.26);
+  --linework: rgba(240, 198, 110, 0.16);
 }
 
-[data-theme='sapphire'] {
-  --bg-start: #070a1a;
-  --bg-end: #0e1632;
-  --surface: rgba(11, 20, 47, 0.55);
-  --surface-solid: #0b142f;
-  --border: rgba(56, 189, 248, 0.22);
+[data-theme='amber'] {
+  --bg-base: #0b0908;
+  --navbar-bg: rgba(15, 12, 10, 0.85);
+  --navbar-border: rgba(245, 180, 75, 0.14);
+  --surface: rgba(18, 13, 9, 0.68);
+  --surface-solid: #140f0a;
+  --border: rgba(245, 185, 82, 0.22);
+  --border-strong: rgba(245, 185, 82, 0.36);
+  --text-primary: #faf5f0;
+  --text-heading: #f5b952;
+  --text-accent: #f5b952;
+  --text-muted: rgba(245, 185, 82, 0.68);
+  --btn-bg: #f5b952;
+  --btn-text: #120c06;
+  --btn-hover: #e5a63e;
+  --orb-glow: rgba(245, 185, 82, 0.28);
+  --linework: rgba(245, 185, 82, 0.16);
+}
+
+[data-theme='mint'] {
+  --bg-base: #07131a;
+  --navbar-bg: rgba(8, 22, 30, 0.85);
+  --navbar-border: rgba(110, 231, 183, 0.14);
+  --surface: rgba(8, 22, 30, 0.65);
+  --surface-solid: #091b24;
+  --border: rgba(110, 231, 183, 0.22);
+  --border-strong: rgba(110, 231, 183, 0.36);
   --text-primary: #f1f5f9;
-  --text-heading: #e2e8f0;
-  --text-accent: #38bdf8;
-  --text-muted: rgba(226, 232, 240, 0.7);
-  --btn-bg: #bae6fd;
-  --btn-text: #0a1024;
-  --btn-hover: #7dd3fc;
-  --orb-glow: rgba(56, 189, 248, 0.26);
-  --linework: rgba(148, 163, 184, 0.16);
-}
-
-[data-theme='pearl'] {
-  --bg-start: #f8fafc;
-  --bg-end: #eff6ff;
-  --surface: rgba(255, 255, 255, 0.85);
-  --surface-solid: #ffffff;
-  --border: rgba(30, 64, 175, 0.16);
-  --text-primary: #0f172a;
-  --text-heading: #1e3a8a;
-  --text-accent: #1e40af;
-  --text-muted: rgba(15, 23, 42, 0.65);
-  --btn-bg: #1e40af;
-  --btn-text: #ffffff;
-  --btn-hover: #1e3a8a;
-  --orb-glow: rgba(56, 189, 248, 0.22);
-  --linework: rgba(100, 116, 139, 0.16);
+  --text-heading: #6ee7b7;
+  --text-accent: #6ee7b7;
+  --text-muted: rgba(186, 230, 253, 0.68);
+  --btn-bg: #6ee7b7;
+  --btn-text: #06151b;
+  --btn-hover: #4ade80;
+  --orb-glow: rgba(94, 234, 212, 0.26);
+  --linework: rgba(110, 231, 183, 0.16);
 }
 
 body {
   margin: 0;
-  background: linear-gradient(155deg, var(--bg-start) 0%, var(--bg-end) 100%);
-  background-attachment: fixed;
+  background-color: var(--bg-base);
   color: var(--text-primary);
   font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -88,26 +95,22 @@ body {
   transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease;
 }
 
-.theme-transition {
-  transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease;
-}
-
 .font-display-serif {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
 }
 
 .vaani-surface {
   background-color: var(--surface);
-  border: 1px solid var(--border);
+  border-color: var(--border);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease;
+  transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease;
 }
 
 .vaani-btn-primary {
   background-color: var(--btn-bg);
   color: var(--btn-text);
-  transition: background-color 200ms ease, transform 150ms ease, color 300ms ease;
+  transition: background-color 200ms ease, transform 150ms ease, opacity 200ms ease;
 }
 
 .vaani-btn-primary:hover {
@@ -125,15 +128,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
 }
 
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.26);
 }
