@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Settings, Menu, X } from 'lucide-react';
-import { THEME_ORDER, useTheme, VAANI_THEMES } from '../context/ThemeContext';
+import { Menu, X } from 'lucide-react';
 
 export type AppRoute = 'home' | 'chat' | 'voices' | 'about' | 'os';
 
@@ -13,53 +12,21 @@ interface NavbarProps {
   onToggleGhost?: () => void;
 }
 
-const VaaniBrainEmblem: React.FC = () => (
-  <svg
-    viewBox="0 0 28 28"
-    fill="none"
-    aria-hidden="true"
-    className="w-6 h-6 shrink-0"
-    style={{ color: 'var(--text-accent)' }}
-  >
-    {/* Tiny royal crown */}
-    <path
-      d="M9 6.5L11.5 3.5L14 6L16.5 3.5L19 6.5H9Z"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinejoin="round"
-    />
-    {/* Stylized brain / neural emblem */}
-    <path
-      d="M14 9C10.5 9 8 11.4 8 14.5C8 17.6 10.2 20 13.5 20.5V9H14Z"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-    />
-    <path
-      d="M14 9C17.5 9 20 11.4 20 14.5C20 17.6 17.8 20 14.5 20.5V9H14Z"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-    />
-    <path d="M10.5 13H12.5M15.5 13H17.5M10.5 16H12.5M15.5 16H17.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-  </svg>
-);
-
 /**
- * Exact Top Navigation Bar (Single Row, Clean, Balanced):
- * - Left: Theme-colored brain-crown Vaani emblem + bold serif uppercase VAANI AI
- * - Center: Chat · Voices · About
- * - Right: 4 circular theme dots in a dark rounded pill + rectangular Settings button
+ * Minimal ultra-clean floating top navbar inspired by the reference video:
+ * - Left: Crisp geometric uppercase wordmark VAANIAI
+ * - Center: Subtle navigation links (Chat, Voices, About, Settings)
+ * - Right: Compact glowing white pill CTA ("Start Chat")
  */
 export const Navbar: React.FC<NavbarProps> = ({
   currentRoute,
   onNavigate,
   onOpenSettings,
 }) => {
-  const { theme, setTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navLinks: Array<{ id: AppRoute; label: string }> = [
+    { id: 'home', label: 'Overview' },
     { id: 'chat', label: 'Chat' },
     { id: 'voices', label: 'Voices' },
     { id: 'about', label: 'About' },
@@ -72,109 +39,35 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header
-      className="sticky top-0 z-40 w-full backdrop-blur-xl border-b transition-colors duration-300"
+      className="sticky top-0 z-40 w-full backdrop-blur-xl border-b transition-colors"
       style={{
-        backgroundColor: 'var(--navbar-bg)',
-        borderColor: 'var(--navbar-border)',
+        backgroundColor: 'rgba(3, 3, 12, 0.72)',
+        borderColor: 'rgba(255, 255, 255, 0.07)',
       }}
     >
-      <div className="max-w-7xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
-        {/* Left: Emblem + VAANI AI */}
+      <div className="max-w-7xl mx-auto h-16 px-5 sm:px-8 flex items-center justify-between gap-4">
+        {/* Left: Clean futuristic uppercase wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="flex items-center gap-2.5 text-left cursor-pointer group shrink-0"
+          className="text-left cursor-pointer shrink-0 flex items-center gap-1"
         >
-          <VaaniBrainEmblem />
           <span
-            className="font-display-serif text-lg sm:text-xl font-semibold tracking-[0.14em] uppercase"
-            style={{ color: 'var(--text-accent)' }}
+            className="text-sm sm:text-base font-bold tracking-[0.22em] text-white uppercase"
+            style={{ fontFamily: "'Space Grotesk', sans-serif" }}
           >
-            VAANI AI
+            VAANI
+          </span>
+          <span
+            className="text-sm sm:text-base font-light tracking-[0.22em] uppercase"
+            style={{ fontFamily: "'Space Grotesk', sans-serif", color: 'rgba(255,255,255,0.52)' }}
+          >
+            AI
           </span>
         </button>
 
-        {/* Center: Chat · Voices · About */}
-        <nav className="hidden md:flex items-center gap-3 text-xs sm:text-sm font-medium">
-          {navLinks.map((link, idx) => {
-            const isActive = currentRoute === link.id;
-            return (
-              <React.Fragment key={link.id}>
-                {idx > 0 && (
-                  <span aria-hidden="true" className="text-white/25 select-none">
-                    ·
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => handleNav(link.id)}
-                  className="px-2 py-1 transition-colors cursor-pointer"
-                  style={{
-                    color: isActive ? 'var(--text-accent)' : 'rgba(248, 250, 252, 0.78)',
-                  }}
-                >
-                  {link.label}
-                </button>
-              </React.Fragment>
-            );
-          })}
-        </nav>
-
-        {/* Right: 4 circular theme dots in pill + rectangular Settings button */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div
-            className="flex items-center gap-2 rounded-full border border-white/10 bg-black/30 px-2.5 py-1.5"
-            role="group"
-            aria-label="Color theme switcher"
-          >
-            {THEME_ORDER.map((id) => {
-              const cfg = VAANI_THEMES[id];
-              const active = theme === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setTheme(id)}
-                  title={cfg.name}
-                  aria-label={`Switch to ${cfg.name} theme`}
-                  aria-pressed={active}
-                  className={`w-3.5 h-3.5 rounded-full transition-transform cursor-pointer ${
-                    active ? 'scale-110 ring-2 ring-white/85 ring-offset-2 ring-offset-black/70' : 'opacity-75 hover:opacity-100 hover:scale-105'
-                  }`}
-                  style={{ backgroundColor: cfg.dotColor }}
-                />
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Open Settings"
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
-          >
-            <Settings className="w-3.5 h-3.5" style={{ color: 'var(--text-accent)' }} />
-            <span className="hidden sm:inline">Settings</span>
-          </button>
-
-          {/* Mobile Menu Toggle */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label="Toggle Menu"
-            className="md:hidden inline-flex items-center justify-center rounded-md border border-white/15 bg-white/5 p-1.5 text-slate-200 cursor-pointer"
-          >
-            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Nav Drawer */}
-      {mobileOpen && (
-        <div
-          className="md:hidden border-t px-4 py-3 flex items-center justify-around gap-2"
-          style={{ borderColor: 'var(--navbar-border)', backgroundColor: 'var(--navbar-bg)' }}
-        >
+        {/* Center: Clean minimal nav links */}
+        <nav className="hidden md:flex items-center gap-7 text-xs sm:text-[13px] font-medium">
           {navLinks.map((link) => {
             const isActive = currentRoute === link.id;
             return (
@@ -182,16 +75,82 @@ export const Navbar: React.FC<NavbarProps> = ({
                 key={link.id}
                 type="button"
                 onClick={() => handleNav(link.id)}
-                className="px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer"
+                className="transition-colors cursor-pointer"
                 style={{
-                  color: isActive ? 'var(--text-accent)' : 'var(--text-primary)',
-                  backgroundColor: isActive ? 'rgba(255,255,255,0.08)' : 'transparent',
+                  color: isActive ? '#FFFFFF' : 'rgba(226, 232, 255, 0.58)',
                 }}
               >
                 {link.label}
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="transition-colors cursor-pointer text-[rgba(226,232,255,0.58)] hover:text-white"
+          >
+            Settings
+          </button>
+        </nav>
+
+        {/* Right: Glowing crisp white pill CTA */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleNav('chat')}
+            className="vaani-btn-primary hidden sm:inline-flex items-center justify-center rounded-full px-5 py-2 text-xs font-semibold cursor-pointer"
+          >
+            Start Chat
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label="Toggle Menu"
+            className="md:hidden inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 p-2 text-white cursor-pointer"
+          >
+            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div
+          className="md:hidden border-t px-5 py-4 flex flex-col gap-2"
+          style={{ borderColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(4,4,14,0.96)' }}
+        >
+          {navLinks.map((link) => (
+            <button
+              key={link.id}
+              type="button"
+              onClick={() => handleNav(link.id)}
+              className="text-left px-3 py-2 rounded-lg text-sm font-medium cursor-pointer"
+              style={{
+                color: currentRoute === link.id ? '#FFFFFF' : 'rgba(226,232,255,0.65)',
+                backgroundColor: currentRoute === link.id ? 'rgba(99,102,241,0.18)' : 'transparent',
+              }}
+            >
+              {link.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              onOpenSettings();
+            }}
+            className="text-left px-3 py-2 rounded-lg text-sm font-medium text-white/70 cursor-pointer"
+          >
+            Settings
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNav('chat')}
+            className="vaani-btn-primary mt-2 rounded-full py-2.5 text-sm font-semibold cursor-pointer"
+          >
+            Start Chat
+          </button>
         </div>
       )}
     </header>

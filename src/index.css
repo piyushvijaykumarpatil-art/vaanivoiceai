@@ -3,121 +3,104 @@
 @tailwind utilities;
 
 /* =====================================================================
-   VAANI AI — 4 DARK COSMIC THEMES
-   Themes: plum (default) | emerald | amber | mint
+   VAANI AI — ELECTRIC INDIGO ECLIPSE DESIGN SYSTEM
+   Deep obsidian space black + royal indigo/violet bloom + glowing white CTAs
    ===================================================================== */
 
 :root,
-[data-theme='plum'] {
-  --bg-base: #0d0614;
-  --navbar-bg: rgba(18, 10, 26, 0.85);
-  --navbar-border: rgba(244, 162, 130, 0.14);
-  --surface: rgba(18, 10, 26, 0.65);
-  --surface-solid: #140b1e;
-  --border: rgba(244, 169, 139, 0.22);
-  --border-strong: rgba(244, 169, 139, 0.36);
+[data-theme='plum'],
+[data-theme='emerald'],
+[data-theme='amber'],
+[data-theme='mint'] {
+  --bg-base: #03030a;
+  --navbar-bg: rgba(3, 3, 12, 0.72);
+  --navbar-border: rgba(255, 255, 255, 0.08);
+  --surface: rgba(12, 12, 28, 0.68);
+  --surface-solid: #0a0a18;
+  --border: rgba(120, 119, 255, 0.2);
+  --border-strong: rgba(140, 140, 255, 0.38);
   --text-primary: #f8fafc;
-  --text-heading: #f4a98b;
-  --text-accent: #f4a98b;
-  --text-muted: rgba(244, 169, 139, 0.68);
-  --btn-bg: #f4a98b;
-  --btn-text: #120816;
-  --btn-hover: #e89575;
-  --orb-glow: rgba(217, 140, 216, 0.28);
-  --linework: rgba(244, 169, 139, 0.16);
+  --text-heading: #ffffff;
+  --text-accent: #8b8dff;
+  --text-muted: rgba(226, 232, 255, 0.62);
+  --btn-bg: #ffffff;
+  --btn-text: #050510;
+  --btn-hover: #e6e8ff;
+  --orb-glow: rgba(79, 70, 229, 0.42);
+  --linework: rgba(129, 140, 248, 0.16);
 }
 
+/* Optional subtle accent tint per theme dot while keeping the exact eclipse aesthetic */
 [data-theme='emerald'] {
-  --bg-base: #051310;
-  --navbar-bg: rgba(6, 22, 18, 0.85);
-  --navbar-border: rgba(229, 193, 104, 0.14);
-  --surface: rgba(6, 22, 18, 0.65);
-  --surface-solid: #071b16;
-  --border: rgba(240, 198, 110, 0.22);
-  --border-strong: rgba(240, 198, 110, 0.36);
-  --text-primary: #f8fafc;
-  --text-heading: #f0c66e;
-  --text-accent: #f0c66e;
-  --text-muted: rgba(240, 198, 110, 0.68);
-  --btn-bg: #f0c66e;
-  --btn-text: #061410;
-  --btn-hover: #e2b657;
-  --orb-glow: rgba(45, 212, 191, 0.26);
-  --linework: rgba(240, 198, 110, 0.16);
+  --text-accent: #5eead4;
+  --orb-glow: rgba(20, 184, 166, 0.38);
+  --border: rgba(94, 234, 212, 0.2);
+  --border-strong: rgba(94, 234, 212, 0.38);
 }
 
 [data-theme='amber'] {
-  --bg-base: #0b0908;
-  --navbar-bg: rgba(15, 12, 10, 0.85);
-  --navbar-border: rgba(245, 180, 75, 0.14);
-  --surface: rgba(18, 13, 9, 0.68);
-  --surface-solid: #140f0a;
-  --border: rgba(245, 185, 82, 0.22);
-  --border-strong: rgba(245, 185, 82, 0.36);
-  --text-primary: #faf5f0;
-  --text-heading: #f5b952;
-  --text-accent: #f5b952;
-  --text-muted: rgba(245, 185, 82, 0.68);
-  --btn-bg: #f5b952;
-  --btn-text: #120c06;
-  --btn-hover: #e5a63e;
-  --orb-glow: rgba(245, 185, 82, 0.28);
-  --linework: rgba(245, 185, 82, 0.16);
+  --text-accent: #fbbf24;
+  --orb-glow: rgba(245, 158, 11, 0.35);
+  --border: rgba(251, 191, 36, 0.2);
+  --border-strong: rgba(251, 191, 36, 0.38);
 }
 
 [data-theme='mint'] {
-  --bg-base: #07131a;
-  --navbar-bg: rgba(8, 22, 30, 0.85);
-  --navbar-border: rgba(110, 231, 183, 0.14);
-  --surface: rgba(8, 22, 30, 0.65);
-  --surface-solid: #091b24;
-  --border: rgba(110, 231, 183, 0.22);
-  --border-strong: rgba(110, 231, 183, 0.36);
-  --text-primary: #f1f5f9;
-  --text-heading: #6ee7b7;
-  --text-accent: #6ee7b7;
-  --text-muted: rgba(186, 230, 253, 0.68);
-  --btn-bg: #6ee7b7;
-  --btn-text: #06151b;
-  --btn-hover: #4ade80;
-  --orb-glow: rgba(94, 234, 212, 0.26);
-  --linework: rgba(110, 231, 183, 0.16);
+  --text-accent: #7dd3fc;
+  --orb-glow: rgba(56, 189, 248, 0.38);
+  --border: rgba(125, 211, 252, 0.2);
+  --border-strong: rgba(125, 211, 252, 0.38);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #03030a;
 }
 
 body {
   margin: 0;
-  background-color: var(--bg-base);
+  background-color: #03030a;
   color: var(--text-primary);
   font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-  transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease;
 }
 
 .font-display-serif {
-  font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
 }
 
 .vaani-surface {
   background-color: var(--surface);
   border-color: var(--border);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease;
 }
 
 .vaani-btn-primary {
-  background-color: var(--btn-bg);
-  color: var(--btn-text);
-  transition: background-color 200ms ease, transform 150ms ease, opacity 200ms ease;
+  background-color: #ffffff;
+  color: #050510;
+  box-shadow: 0 0 28px rgba(139, 141, 255, 0.32), 0 0 1px rgba(255, 255, 255, 0.9);
+  transition: transform 180ms ease, box-shadow 220ms ease, background-color 200ms ease;
 }
 
 .vaani-btn-primary:hover {
-  background-color: var(--btn-hover);
+  background-color: #eef0ff;
+  box-shadow: 0 0 38px rgba(139, 141, 255, 0.55), 0 0 2px rgba(255, 255, 255, 1);
+  transform: translateY(-1px);
 }
 
-/* Custom sleek scrollbar */
+/* Subtle bottom glow card style matching the reference video's privacy tiles */
+.eclipse-glass-card {
+  background: linear-gradient(180deg, rgba(16, 16, 36, 0.52) 0%, rgba(28, 22, 78, 0.28) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 -1px 0 rgba(139, 92, 246, 0.35), 0 16px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -128,10 +111,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(139, 141, 255, 0.22);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.26);
+  background: rgba(139, 141, 255, 0.4);
 }
