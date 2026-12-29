@@ -10,16 +10,16 @@ interface VoiceOrbProps {
 }
 
 /**
- * High-detail 2x-DPR 3D layered Voice Orb:
+ * Volumetric additive-light 3D Voice Orb (2x DPR Canvas):
+ * - Multi-layered silky harmonic wave mesh wrapped inside a glowing sphere
+ * - Additive ('lighter') incandescent blend where wave ribbons cross
  * - Symmetrical outer concentric soundwave arcs on left & right
- * - Symmetrical horizontal glowing frequency flare beam
- * - Translucent 3D wireframe mesh/ribbon globe inside a luminous rim
- * - Multi-color radial core glow driven by the active dark theme
+ * - Symmetrical horizontal audio flare beam with micro-equalizer bars & stardust
  */
 export const VoiceOrb: React.FC<VoiceOrbProps> = ({
   voiceState = 'IDLE',
   analyserNode = null,
-  size = 180,
+  size = 200,
   showStateLabel = false,
 }) => {
   const { themeConfig } = useTheme();
@@ -28,8 +28,8 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
   const phaseRef = useRef(0);
   const smoothVolRef = useRef(0);
 
-  // Wide aspect ratio so left & right sound arcs + horizontal flare never clip
-  const canvasWidth = Math.round(size * 2.05);
+  // Wide panoramic stage so left & right soundwave arcs + flare beam extend freely
+  const canvasWidth = Math.round(size * 2.55);
   const canvasHeight = Math.round(size * 1.24);
 
   useEffect(() => {
@@ -44,20 +44,30 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
 
     const freqData = analyserNode ? new Uint8Array(analyserNode.frequencyBinCount) : null;
 
+    // Seeded stardust particles orbiting along the flare wings
+    const particles = Array.from({ length: 36 }, (_, i) => ({
+      side: i % 2 === 0 ? 1 : -1,
+      dist: 0.48 + ((i * 37) % 100) / 110,
+      yOffset: (((i * 53) % 100) / 50 - 1) * 0.42,
+      radius: 0.7 + (i % 3) * 0.45,
+      speed: 0.4 + (i % 5) * 0.18,
+      phase: i * 1.7,
+    }));
+
     const render = () => {
-      let targetVol = 0.08;
+      let targetVol = 0.14;
       if (analyserNode && freqData) {
         analyserNode.getByteFrequencyData(freqData);
         let sum = 0;
         const len = Math.min(freqData.length, 48);
         for (let i = 0; i < len; i++) sum += freqData[i];
-        targetVol = Math.min(1, sum / (len * 180));
+        targetVol = Math.min(1, sum / (len * 165));
       } else if (voiceState === 'SPEAKING') {
-        targetVol = 0.55 + Math.sin(phaseRef.current * 4.2) * 0.22;
+        targetVol = 0.62 + Math.sin(phaseRef.current * 4.2) * 0.24;
       } else if (voiceState === 'LISTENING') {
-        targetVol = 0.34 + Math.sin(phaseRef.current * 3.1) * 0.14;
+        targetVol = 0.38 + Math.sin(phaseRef.current * 3.1) * 0.14;
       } else if (voiceState === 'THINKING' || voiceState === 'CONNECTING') {
-        targetVol = 0.24 + Math.sin(phaseRef.current * 5.0) * 0.1;
+        targetVol = 0.28 + Math.sin(phaseRef.current * 5.0) * 0.1;
       }
 
       smoothVolRef.current += (targetVol - smoothVolRef.current) * 0.14;
@@ -65,12 +75,12 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
 
       const speed =
         voiceState === 'THINKING'
-          ? 0.045
+          ? 0.042
           : voiceState === 'SPEAKING'
-          ? 0.036
+          ? 0.032
           : voiceState === 'LISTENING'
-          ? 0.028
-          : 0.015;
+          ? 0.025
+          : 0.013;
       phaseRef.current += speed;
       const p = phaseRef.current;
 
@@ -80,144 +90,160 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
 
       const cx = canvasWidth / 2;
       const cy = canvasHeight / 2;
-      const sphereR = size * 0.45;
+      const sphereR = size * 0.46;
       const [stop0, stop1, stop2] =
         voiceState === 'INTERRUPTED'
           ? ['#FDA4AF', '#F43F5E', '#9F1239']
           : themeConfig.orbStops;
 
-      // 1. Soft atmospheric radial halo behind the sphere
-      const halo = ctx.createRadialGradient(cx, cy, sphereR * 0.25, cx, cy, sphereR * 1.9);
-      halo.addColorStop(0, themeConfig.orbGlow);
-      halo.addColorStop(0.55, 'rgba(255,255,255,0.03)');
-      halo.addColorStop(1, 'transparent');
-      ctx.fillStyle = halo;
+      // Additive volumetric glow blending
+      ctx.globalCompositeOperation = 'lighter';
+
+      // 1. Soft atmospheric radial aura behind the sphere
+      const aura = ctx.createRadialGradient(cx, cy, sphereR * 0.15, cx, cy, sphereR * 2.0);
+      aura.addColorStop(0, themeConfig.orbGlow);
+      aura.addColorStop(0.35, `${stop1}28`);
+      aura.addColorStop(0.7, `${stop0}10`);
+      aura.addColorStop(1, 'transparent');
+      ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(cx, cy, sphereR * 1.9, 0, Math.PI * 2);
+      ctx.arc(cx, cy, sphereR * 2.0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. Symmetrical Horizontal Audio Flare Beam (both left & right)
+      // 2. Symmetrical Horizontal Energy Flare Beam + Equalizer Micro-Bars
       const flareSpan = canvasWidth * 0.48;
-      const flareGrad = ctx.createLinearGradient(cx - flareSpan, cy, cx + flareSpan, cy);
-      flareGrad.addColorStop(0, 'transparent');
-      flareGrad.addColorStop(0.22, stop0);
-      flareGrad.addColorStop(0.5, '#FFFFFF');
-      flareGrad.addColorStop(0.78, stop2);
-      flareGrad.addColorStop(1, 'transparent');
+      const beamGrad = ctx.createLinearGradient(cx - flareSpan, cy, cx + flareSpan, cy);
+      beamGrad.addColorStop(0, 'transparent');
+      beamGrad.addColorStop(0.18, `${stop0}55`);
+      beamGrad.addColorStop(0.38, stop1);
+      beamGrad.addColorStop(0.5, '#FFFFFF');
+      beamGrad.addColorStop(0.62, stop2);
+      beamGrad.addColorStop(0.82, `${stop2}55`);
+      beamGrad.addColorStop(1, 'transparent');
 
+      // Soft wide horizontal glow pass
       ctx.save();
-      ctx.strokeStyle = flareGrad;
-      ctx.globalAlpha = 0.55 + vol * 0.35;
-      ctx.lineWidth = 1.25;
+      ctx.strokeStyle = beamGrad;
+      ctx.lineWidth = 4 + vol * 4;
+      ctx.globalAlpha = 0.24;
       ctx.beginPath();
       ctx.moveTo(cx - flareSpan, cy);
       ctx.lineTo(cx + flareSpan, cy);
       ctx.stroke();
 
-      // Tapered harmonic audio ripples along both horizontal wings
-      for (let w = 0; w < 2; w++) {
-        ctx.beginPath();
-        const sign = w === 0 ? 1 : -1;
-        for (let i = -80; i <= 80; i++) {
-          const frac = i / 80;
-          const x = cx + frac * flareSpan;
-          const distFromCenter = Math.abs(frac);
-          const taper = Math.pow(1 - distFromCenter, 1.5);
-          const y =
-            cy +
-            sign *
-              Math.sin(frac * 18 - p * 2.6 + w) *
-              (4 + vol * 16) *
-              taper;
-          if (i === -80) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+      // Crisp core laser line
+      ctx.lineWidth = 1.3;
+      ctx.globalAlpha = 0.72 + vol * 0.25;
+      ctx.beginPath();
+      ctx.moveTo(cx - flareSpan, cy);
+      ctx.lineTo(cx + flareSpan, cy);
+      ctx.stroke();
+
+      // Symmetrical micro-equalizer bars along left & right outer wings
+      for (let side = -1; side <= 1; side += 2) {
+        for (let b = 0; b < 22; b++) {
+          const frac = b / 22;
+          const x = cx + side * (sphereR * 1.12 + frac * (flareSpan - sphereR * 1.18));
+          const env = Math.pow(1 - frac, 1.35);
+          const barH =
+            (2.5 +
+              Math.abs(Math.sin(b * 0.75 + p * 2.8)) * (10 + vol * 22)) *
+            env;
+          ctx.strokeStyle = b % 2 === 0 ? stop2 : stop0;
+          ctx.globalAlpha = 0.42 * env;
+          ctx.lineWidth = 1.15;
+          ctx.beginPath();
+          ctx.moveTo(x, cy - barH);
+          ctx.lineTo(x, cy + barH);
+          ctx.stroke();
         }
-        ctx.strokeStyle = w === 0 ? stop2 : stop0;
-        ctx.globalAlpha = 0.32 + vol * 0.25;
-        ctx.lineWidth = 0.9;
-        ctx.stroke();
       }
       ctx.restore();
 
-      // 3. Outer Concentric Soundwave Arcs bracketing LEFT & RIGHT symmetrically
-      const arcOffsets = [1.14, 1.28, 1.44, 1.62];
-      arcOffsets.forEach((mult, idx) => {
+      // 3. Outer Symmetrical Concentric Soundwave Arcs bracketing Left & Right
+      const arcMults = [1.14, 1.3, 1.48, 1.66];
+      arcMults.forEach((mult, idx) => {
         const r = sphereR * mult + vol * (3 + idx * 2.5);
-        const arcSpan = (0.34 - idx * 0.035) * Math.PI;
-        const alpha = (0.48 - idx * 0.09) * (0.75 + vol * 0.5);
+        const arcSpan = (0.34 - idx * 0.04) * Math.PI;
+        const alpha = (0.58 - idx * 0.11) * (0.72 + vol * 0.45);
 
-        // Right bracket arc (-arcSpan to +arcSpan)
+        const arcGrad = ctx.createLinearGradient(cx, cy - r * 0.78, cx, cy + r * 0.78);
+        arcGrad.addColorStop(0, 'transparent');
+        arcGrad.addColorStop(0.32, stop0);
+        arcGrad.addColorStop(0.5, '#FFFFFF');
+        arcGrad.addColorStop(0.68, stop2);
+        arcGrad.addColorStop(1, 'transparent');
+
         ctx.save();
-        const rightGrad = ctx.createLinearGradient(cx, cy - r * 0.8, cx, cy + r * 0.8);
-        rightGrad.addColorStop(0, 'transparent');
-        rightGrad.addColorStop(0.5, idx % 2 === 0 ? stop2 : stop0);
-        rightGrad.addColorStop(1, 'transparent');
-        ctx.strokeStyle = rightGrad;
+        ctx.strokeStyle = arcGrad;
         ctx.globalAlpha = alpha;
-        ctx.lineWidth = idx === 0 ? 1.5 : 1.05;
+        ctx.lineWidth = idx === 0 ? 1.8 : 1.15;
+        ctx.shadowColor = stop2;
+        ctx.shadowBlur = idx === 0 ? 10 : 5;
+
+        // Right arc
         ctx.beginPath();
         ctx.arc(cx, cy, r, -arcSpan, arcSpan);
         ctx.stroke();
 
-        // Left bracket arc (PI - arcSpan to PI + arcSpan)
+        // Left arc
         ctx.beginPath();
         ctx.arc(cx, cy, r, Math.PI - arcSpan, Math.PI + arcSpan);
         ctx.stroke();
         ctx.restore();
       });
 
-      // 4. Translucent 3D Wireframe / Ribbon Sphere Body
+      // 4. Inner Volumetric Silky 3D Wave Mesh clipped to sphere
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, sphereR, 0, Math.PI * 2);
       ctx.clip();
 
-      // Multi-color radial core fill
-      const coreGrad = ctx.createRadialGradient(
-        cx - sphereR * 0.22,
-        cy - sphereR * 0.22,
-        sphereR * 0.08,
-        cx + sphereR * 0.12,
-        cy + sphereR * 0.15,
-        sphereR * 1.15
+      // Soft multi-color radial inner glow base
+      const innerGlow = ctx.createRadialGradient(
+        cx - sphereR * 0.25,
+        cy - sphereR * 0.2,
+        sphereR * 0.05,
+        cx,
+        cy,
+        sphereR * 1.05
       );
-      coreGrad.addColorStop(0, stop0);
-      coreGrad.addColorStop(0.45, stop1);
-      coreGrad.addColorStop(0.85, stop2);
-      coreGrad.addColorStop(1, 'rgba(0,0,0,0.65)');
-      ctx.globalAlpha = 0.34;
-      ctx.fillStyle = coreGrad;
+      innerGlow.addColorStop(0, `${stop0}50`);
+      innerGlow.addColorStop(0.45, `${stop1}35`);
+      innerGlow.addColorStop(0.85, `${stop2}28`);
+      innerGlow.addColorStop(1, 'transparent');
+      ctx.fillStyle = innerGlow;
       ctx.fillRect(cx - sphereR, cy - sphereR, sphereR * 2, sphereR * 2);
 
-      // Subtle longitude wireframe ellipses rotating in 3D
-      ctx.globalAlpha = 0.22;
-      ctx.lineWidth = 0.75;
-      for (let m = 0; m < 6; m++) {
-        const angle = (m / 6) * Math.PI + p * 0.35;
+      // Vertical glowing 3D latitude/longitude mesh ellipses
+      ctx.lineWidth = 0.7;
+      for (let m = 0; m < 10; m++) {
+        const angle = (m / 10) * Math.PI + p * 0.28;
         const rx = Math.max(2, Math.abs(Math.cos(angle)) * sphereR);
         ctx.strokeStyle = m % 2 === 0 ? stop0 : stop2;
+        ctx.globalAlpha = 0.16;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, rx, sphereR, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, rx, sphereR * 0.98, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // Many fine intersecting harmonic sine ribbons inside the sphere
-      const ribbonCount = 14;
+      // 28 Silky Fine Harmonic Sine Wave Ribbons (upper, middle incandescent, lower)
+      const ribbonCount = 28;
       for (let r = 0; r < ribbonCount; r++) {
         const frac = r / (ribbonCount - 1);
-        const yBase = cy + (frac - 0.5) * sphereR * 1.25;
-        const amp = sphereR * (0.11 + vol * 0.22) * Math.sin(frac * Math.PI + 0.3);
-        const freq = 2.8 + (r % 4) * 0.75;
-        const speedMult = 1.1 + (r % 3) * 0.35;
+        const yNorm = frac * 2 - 1;
+        const yBase = cy + yNorm * sphereR * 0.78;
+        const depthFade = Math.sqrt(Math.max(0.08, 1 - yNorm * yNorm * 0.85));
+        const freq = 2.6 + (r % 5) * 0.55;
+        const amp = sphereR * (0.1 + vol * 0.2) * depthFade;
 
         ctx.beginPath();
         for (let x = cx - sphereR; x <= cx + sphereR; x += 2) {
           const normX = (x - cx) / sphereR;
           const sphereEnv = Math.sqrt(Math.max(0, 1 - normX * normX));
-          const y =
-            yBase +
-            Math.sin(normX * freq + p * speedMult + r * 0.55) * amp * sphereEnv +
-            Math.cos(normX * 4.5 - p * 0.9 + r) * (amp * 0.35) * sphereEnv;
+          const wave1 = Math.sin(normX * freq + p * 1.35 + r * 0.42);
+          const wave2 = Math.cos(normX * (freq * 1.65) - p * 0.9 + r * 0.28) * 0.42;
+          const y = yBase + (wave1 + wave2) * amp * sphereEnv;
           if (x === cx - sphereR) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
@@ -227,27 +253,63 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         ribbonGrad.addColorStop(0.5, '#FFFFFF');
         ribbonGrad.addColorStop(1, stop2);
         ctx.strokeStyle = ribbonGrad;
-        ctx.globalAlpha = r === 6 || r === 7 ? 0.78 : 0.32;
-        ctx.lineWidth = r === 6 || r === 7 ? 1.5 : 0.85;
+        const isCore = Math.abs(r - ribbonCount / 2) < 2;
+        ctx.globalAlpha = isCore ? 0.55 : 0.17 * depthFade;
+        ctx.lineWidth = isCore ? 1.45 : 0.75;
         ctx.stroke();
       }
+
+      // Bright incandescent twin voice wave slicing cleanly across the center
+      for (let w = 0; w < 2; w++) {
+        ctx.beginPath();
+        for (let x = cx - sphereR; x <= cx + sphereR; x += 2) {
+          const normX = (x - cx) / sphereR;
+          const env = Math.sqrt(Math.max(0, 1 - normX * normX));
+          const y =
+            cy +
+            Math.sin(normX * (w === 0 ? 4.4 : 6.2) + p * (w === 0 ? 2.4 : -1.9)) *
+              sphereR *
+              (0.14 + vol * 0.24) *
+              env;
+          if (x === cx - sphereR) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = w === 0 ? '#FFFFFF' : stop2;
+        ctx.globalAlpha = w === 0 ? 0.85 : 0.55;
+        ctx.lineWidth = w === 0 ? 1.9 : 1.15;
+        ctx.shadowColor = stop1;
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+      }
+
       ctx.restore();
 
-      // 5. Crisp Luminous Sphere Rim
+      // 5. Soft Glowing Rim (no harsh thick border)
       ctx.save();
       const rimGrad = ctx.createLinearGradient(cx - sphereR, cy - sphereR, cx + sphereR, cy + sphereR);
       rimGrad.addColorStop(0, stop0);
-      rimGrad.addColorStop(0.5, '#FFFFFF');
+      rimGrad.addColorStop(0.45, '#FFFFFF');
       rimGrad.addColorStop(1, stop2);
       ctx.strokeStyle = rimGrad;
-      ctx.globalAlpha = 0.72;
-      ctx.lineWidth = 1.4;
-      ctx.shadowColor = stop2;
-      ctx.shadowBlur = 18 + vol * 16;
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = 1.25;
+      ctx.shadowColor = stop1;
+      ctx.shadowBlur = 22 + vol * 16;
       ctx.beginPath();
       ctx.arc(cx, cy, sphereR, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+
+      // 6. Floating Stardust Sparkles orbiting both wings
+      for (const pt of particles) {
+        const px = cx + pt.side * sphereR * (pt.dist + 0.55 + Math.sin(p * pt.speed + pt.phase) * 0.14);
+        const py = cy + sphereR * pt.yOffset * Math.cos(p * pt.speed * 0.7 + pt.phase);
+        ctx.globalAlpha = 0.28 + 0.4 * Math.abs(Math.sin(p * 1.4 + pt.phase));
+        ctx.fillStyle = pt.side > 0 ? stop2 : stop0;
+        ctx.beginPath();
+        ctx.arc(px, py, pt.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.restore();
       rafRef.current = requestAnimationFrame(render);
@@ -273,11 +335,11 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       : 'Idle';
 
   return (
-    <div className="relative inline-flex flex-col items-center justify-center select-none">
+    <div className="relative inline-flex flex-col items-center justify-center select-none max-w-full">
       <canvas
         ref={canvasRef}
         style={{ width: canvasWidth, height: canvasHeight }}
-        className="max-w-full transition-transform duration-500"
+        className="max-w-full h-auto transition-transform duration-500"
       />
       {showStateLabel && (
         <span

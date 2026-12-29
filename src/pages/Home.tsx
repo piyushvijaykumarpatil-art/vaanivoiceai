@@ -6,6 +6,7 @@ import { compressImageToJpegBase64, validateStudyFile } from '../services/studyS
 import { useTheme } from '../context/ThemeContext';
 import { VoiceOrb } from '../components/VoiceOrb';
 import { LanguageDropdown } from '../components/LanguageDropdown';
+import { CosmicNebulaCanvas } from '../components/CosmicNebulaCanvas';
 
 interface HomeProps {
   language: LanguageCode;
@@ -88,8 +89,24 @@ export const Home: React.FC<HomeProps> = ({
   const [promptText, setPromptText] = useState('');
   const [isProcessingFile, setIsProcessingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
-  const [nebula1, nebula2, nebula3] = themeConfig.nebulaColors;
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+    const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+    const rx = (-ny * 6.5).toFixed(2);
+    const ry = (nx * 7.5).toFixed(2);
+    el.style.transform = `perspective(1200px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+  };
+
+  const handleStagePointerLeave = () => {
+    if (stageRef.current) {
+      stageRef.current.style.transform = 'perspective(1200px) rotateX(0deg) rotateY(0deg)';
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,30 +143,17 @@ export const Home: React.FC<HomeProps> = ({
   };
 
   return (
-    <section className="relative h-[calc(100vh-3.5rem)] w-full flex flex-col items-center justify-center px-4 py-4 overflow-hidden">
-      {/* 3-Layer Non-interactive Cosmic Background */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        {/* Layer 1: Diagonal Cosmic Nebula Wash */}
-        <div
-          className="absolute -bottom-32 -left-32 w-[62vw] h-[55vh] rounded-full blur-[90px] opacity-65 -rotate-12"
-          style={{
-            background: `radial-gradient(ellipse at center, ${nebula1}, transparent 72%)`,
-          }}
-        />
-        <div
-          className="absolute top-1/3 left-1/3 w-[52vw] h-[44vh] rounded-full blur-[95px] opacity-55 -rotate-12"
-          style={{
-            background: `radial-gradient(ellipse at center, ${nebula2}, transparent 72%)`,
-          }}
-        />
-        <div
-          className="absolute -top-24 -right-20 w-[55vw] h-[50vh] rounded-full blur-[90px] opacity-60 -rotate-12"
-          style={{
-            background: `radial-gradient(ellipse at center, ${nebula3}, transparent 72%)`,
-          }}
-        />
+    <section
+      onPointerMove={handleStagePointerMove}
+      onPointerLeave={handleStagePointerLeave}
+      className="relative h-[calc(100vh-3.5rem)] w-full flex flex-col items-center justify-center px-4 py-4 overflow-hidden"
+    >
+      {/* Layer 1: Procedural Diagonal Cosmic Nebula + Stardust Canvas */}
+      <CosmicNebulaCanvas />
 
-        {/* Layer 2: Concentric Orbital Rings, Starfield & Constellation Sparkles */}
+      {/* Layers 2 & 3: Concentric Orbital Rings, Constellation Sparkles & Mandalas */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        {/* Concentric Orbital Rings, Starfield & Constellation Sparkles */}
         <svg
           viewBox="0 0 1440 900"
           preserveAspectRatio="xMidYMid slice"
@@ -202,8 +206,15 @@ export const Home: React.FC<HomeProps> = ({
         <MandalaCornerSvg className="absolute -bottom-24 -left-24 w-72 h-72 sm:w-[340px] sm:h-[340px] opacity-95" />
       </div>
 
-      {/* Centered Hero Stack (Fits cleanly inside 100vh) */}
-      <div className="relative z-10 w-full max-w-xl mx-auto flex flex-col items-center text-center gap-3 sm:gap-3.5">
+      {/* Centered 3D Parallax Hero Stack (Fits cleanly inside 100vh) */}
+      <div
+        ref={stageRef}
+        style={{
+          transformStyle: 'preserve-3d',
+          transition: 'transform 160ms ease-out',
+        }}
+        className="relative z-10 w-full max-w-xl mx-auto flex flex-col items-center text-center gap-3 sm:gap-3.5 will-change-transform"
+      >
         {/* 1. Eyebrow */}
         <p
           className="text-[11px] font-medium uppercase tracking-[0.22em]"
@@ -214,18 +225,21 @@ export const Home: React.FC<HomeProps> = ({
 
         {/* 2. Main Serif Heading */}
         <h1
-          className="font-display-serif text-5xl sm:text-[60px] font-medium tracking-tight leading-none"
-          style={{ color: 'var(--text-heading)' }}
+          className="font-display-serif text-5xl sm:text-[62px] font-semibold tracking-tight leading-none"
+          style={{
+            color: 'var(--text-heading)',
+            textShadow: `0 0 28px ${themeConfig.orbGlow}`,
+          }}
         >
           Vaani AI
         </h1>
 
-        {/* 3. 3D Layered Voice Orb */}
-        <div className="-my-1 flex items-center justify-center">
+        {/* 3. Volumetric 3D Layered Voice Orb */}
+        <div className="-my-3 flex items-center justify-center w-full">
           <VoiceOrb
             voiceState={voiceState}
             analyserNode={analyserNode}
-            size={180}
+            size={200}
           />
         </div>
 
