@@ -132,7 +132,7 @@ export const Home: React.FC<HomeProps> = ({
         {/* Giant glowing neon eclipse crescent arc sweeping across top half */}
         <div
           aria-hidden="true"
-          className="animate-eclipse-breath pointer-events-none absolute left-1/2 -top-[420px] sm:-top-[470px] w-[780px] sm:w-[980px] h-[780px] sm:h-[980px] rounded-full"
+          className="intro-bloom-reveal pointer-events-none absolute left-1/2 -top-[420px] sm:-top-[470px] w-[780px] sm:w-[980px] h-[780px] sm:h-[980px] rounded-full"
           style={{
             background:
               'radial-gradient(circle at 50% 62%, rgba(28,22,120,0.45) 0%, rgba(12,10,48,0.88) 54%, #03030A 72%)',
@@ -143,13 +143,13 @@ export const Home: React.FC<HomeProps> = ({
         {/* Secondary soft royal blue/violet ambient bloom */}
         <div
           aria-hidden="true"
-          className="animate-eclipse-breath pointer-events-none absolute left-1/2 -top-10 w-[900px] h-[420px] rounded-full blur-[110px] opacity-55"
+          className="intro-bloom-reveal pointer-events-none absolute left-1/2 -top-10 w-[900px] h-[420px] rounded-full blur-[110px] opacity-55"
           style={{
             background:
               'radial-gradient(ellipse at center, #3730A3 0%, #4C1D95 45%, transparent 75%)',
           }}
         />
-        {/* Crisp SVG glowing crescent rim overlay */}
+        {/* Crisp SVG glowing crescent rim overlay that draws on load */}
         <svg
           aria-hidden="true"
           viewBox="0 0 1200 500"
@@ -177,12 +177,14 @@ export const Home: React.FC<HomeProps> = ({
             stroke="url(#eclipseRim)"
             strokeWidth="3.5"
             filter="url(#eclipseBlur)"
+            className="intro-arc-draw"
           />
           <path
             d="M 155 0 C 260 325, 940 325, 1045 0"
             stroke="#6366F1"
             strokeOpacity="0.32"
             strokeWidth="1.2"
+            className="intro-arc-draw"
           />
         </svg>
 
@@ -190,7 +192,7 @@ export const Home: React.FC<HomeProps> = ({
         <div className="relative z-10 w-full max-w-5xl mx-auto flex flex-col items-center text-center mt-10 sm:mt-14">
           {/* Ultra-wide spaced geometric headline overlapping the arc */}
           <h1
-            className="animate-letter-glow text-4xl sm:text-6xl md:text-7xl font-medium uppercase tracking-[0.58em] sm:tracking-[0.82em] pl-[0.58em] sm:pl-[0.82em] text-white select-none"
+            className="intro-wordmark text-4xl sm:text-6xl md:text-7xl font-medium uppercase tracking-[0.58em] sm:tracking-[0.82em] pl-[0.58em] sm:pl-[0.82em] text-white select-none"
             style={{
               fontFamily: "'Space Grotesk', sans-serif",
             }}
@@ -198,12 +200,12 @@ export const Home: React.FC<HomeProps> = ({
             VAANI
           </h1>
 
-          <p className="mt-10 sm:mt-14 text-xs sm:text-sm font-medium uppercase tracking-[0.26em] text-white/80">
+          <p className="intro-delay-1 mt-10 sm:mt-14 text-xs sm:text-sm font-medium uppercase tracking-[0.26em] text-white/80">
             AI Voice That Simply Works
           </p>
 
           {/* Primary Glowing White Pill CTA */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <div className="intro-delay-2 mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={onStartChat}
@@ -222,7 +224,7 @@ export const Home: React.FC<HomeProps> = ({
           </div>
 
           {/* Subtle Language selector & minimal quick prompt bar */}
-          <div className="mt-7 flex flex-col items-center gap-3 w-full max-w-lg">
+          <div className="intro-delay-3 mt-7 flex flex-col items-center gap-3 w-full max-w-lg">
             <LanguageDropdown value={language} onChange={onChangeLanguage} compact />
 
             <form

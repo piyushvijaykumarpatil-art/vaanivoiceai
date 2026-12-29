@@ -204,6 +204,94 @@ body {
   transform: translateY(0);
 }
 
+/* =====================================================================
+   OPENING CINEMATIC INTRO (matches video frames 01 -> 02 -> 03)
+   ===================================================================== */
+@keyframes introArcDraw {
+  0% {
+    stroke-dashoffset: 1300;
+    opacity: 0.25;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes introBloomReveal {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.84);
+  }
+  45% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes introWordmark {
+  0% {
+    opacity: 0;
+    letter-spacing: 1.25em;
+    transform: translateY(18px) scale(0.96);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes introFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.intro-arc-draw {
+  stroke-dasharray: 1300;
+  stroke-dashoffset: 1300;
+  animation: introArcDraw 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.intro-bloom-reveal {
+  animation: introBloomReveal 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    eclipseBreath 6s ease-in-out 1.65s infinite;
+}
+
+.intro-wordmark {
+  opacity: 0;
+  animation: introWordmark 1.15s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards,
+    letterGlow 4.5s ease-in-out 1.75s infinite;
+}
+
+.intro-delay-1 {
+  opacity: 0;
+  animation: introFadeUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.95s forwards;
+}
+
+.intro-delay-2 {
+  opacity: 0;
+  animation: introFadeUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) 1.18s forwards;
+}
+
+.intro-delay-3 {
+  opacity: 0;
+  animation: introFadeUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) 1.38s forwards;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
