@@ -35,9 +35,9 @@ interface ChatRequestBody {
   };
 }
 
-const PRIMARY_CHAT_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_CHAT_MODEL = 'gemini-3.5-flash';
-const TIMEOUT_MS = 28000;
+const CHAT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const TIMEOUT_MS = 22000;
+const PER_MODEL_TIMEOUT_MS = 10000;
 
 function normalizeBody(rawBody: unknown): ChatRequestBody {
   if (!rawBody) return {};
@@ -163,32 +163,40 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const config: Record<string, unknown> = {
+    const baseConfig: Record<string, unknown> = {
       systemInstruction: systemLines.join('\n'),
-      temperature: 0.35,
+      temperature: 0.45,
       maxOutputTokens: 1200,
-      thinkingConfig: { thinkingBudget: 0 },
-      abortSignal: controller.signal,
     };
     if (useSearch) {
-      config.tools = [{ googleSearch: {} }];
+      baseConfig.tools = [{ googleSearch: {} }];
     }
 
     if (body.stream) {
-      let stream;
-      try {
-        stream = await ai.models.generateContentStream({
-          model: PRIMARY_CHAT_MODEL,
-          contents,
-          config,
-        });
-      } catch (primaryErr) {
-        if (controller.signal.aborted) throw primaryErr;
-        stream = await ai.models.generateContentStream({
-          model: FALLBACK_CHAT_MODEL,
-          contents,
-          config: { ...config, thinkingConfig: undefined },
-        });
+      let stream: AsyncIterable<{ text?: string }> | null = null;
+      let lastErr: unknown = null;
+
+      for (const modelName of CHAT_MODELS) {
+        if (controller.signal.aborted) break;
+        const attemptController = new AbortController();
+        const attemptTimer = setTimeout(() => attemptController.abort(), PER_MODEL_TIMEOUT_MS);
+        try {
+          stream = await ai.models.generateContentStream({
+            model: modelName,
+            contents,
+            config: { ...baseConfig, abortSignal: attemptController.signal },
+          });
+          clearTimeout(attemptTimer);
+          break;
+        } catch (err) {
+          clearTimeout(attemptTimer);
+          lastErr = err;
+          console.warn(`[api/chat] Stream model ${modelName} failed:`, err instanceof Error ? err.message : err);
+        }
+      }
+
+      if (!stream) {
+        throw lastErr || new Error('All Gemini chat models failed to respond.');
       }
 
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -207,20 +215,32 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       return;
     }
 
-    let response;
-    try {
-      response = await ai.models.generateContent({
-        model: PRIMARY_CHAT_MODEL,
-        contents,
-        config,
-      });
-    } catch (primaryErr) {
-      if (controller.signal.aborted) throw primaryErr;
-      response = await ai.models.generateContent({
-        model: FALLBACK_CHAT_MODEL,
-        contents,
-        config: { ...config, thinkingConfig: undefined },
-      });
+    let response: { text?: string } | null = null;
+    let usedModel = CHAT_MODELS[0];
+    let lastErr: unknown = null;
+
+    for (const modelName of CHAT_MODELS) {
+      if (controller.signal.aborted) break;
+      const attemptController = new AbortController();
+      const attemptTimer = setTimeout(() => attemptController.abort(), PER_MODEL_TIMEOUT_MS);
+      try {
+        response = await ai.models.generateContent({
+          model: modelName,
+          contents,
+          config: { ...baseConfig, abortSignal: attemptController.signal },
+        });
+        usedModel = modelName;
+        clearTimeout(attemptTimer);
+        break;
+      } catch (err) {
+        clearTimeout(attemptTimer);
+        lastErr = err;
+        console.warn(`[api/chat] Model ${modelName} failed:`, err instanceof Error ? err.message : err);
+      }
+    }
+
+    if (!response) {
+      throw lastErr || new Error('All Gemini chat models failed to respond.');
     }
 
     const text = response.text?.trim();
@@ -233,14 +253,14 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       detectedLanguage: language,
       detectedEmotion: 'neutral',
       searchGrounding: useSearch,
-      modelUsed: PRIMARY_CHAT_MODEL,
+      modelUsed: usedModel,
     });
   } catch (err: unknown) {
     const isAbort =
       controller.signal.aborted ||
       (err instanceof Error && (err.name === 'AbortError' || err.message.includes('aborted')));
     const messageText = isAbort
-      ? 'Gemini request timed out after 28s. Please retry or shorten the prompt.'
+      ? 'Gemini request timed out. Please retry or check your Vercel API key & logs.'
       : err instanceof Error
       ? err.message
       : 'Gemini API request failed.';
