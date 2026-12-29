@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   EyeOff,
   KeyRound,
@@ -16,6 +16,7 @@ import type { AttachedImageData } from '../services/apiService';
 import { compressImageToJpegBase64, validateStudyFile } from '../services/studyService';
 import { LanguageDropdown } from '../components/LanguageDropdown';
 import { EclipseGlobeCanvas } from '../components/EclipseGlobeCanvas';
+import { CosmicNebulaCanvas } from '../components/CosmicNebulaCanvas';
 
 interface HomeProps {
   language: LanguageCode;
@@ -48,7 +49,40 @@ export const Home: React.FC<HomeProps> = ({
 }) => {
   const [promptText, setPromptText] = useState('');
   const [isProcessingFile, setIsProcessingFile] = useState(false);
+  const [liveSeconds, setLiveSeconds] = useState(5);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+
+  // Live ticking timer inside the phone mockup
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setLiveSeconds((s) => (s + 1) % 3600);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Scroll-reveal choreography matching the video's smooth transitions
+  useEffect(() => {
+    const root = pageRef.current;
+    if (!root) return;
+    const targets = root.querySelectorAll('.reveal-section');
+    const obs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+          }
+        }
+      },
+      { threshold: 0.14 }
+    );
+    targets.forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
+
+  const formattedTimer = `00:${String(Math.floor(liveSeconds / 60)).padStart(2, '0')}:${String(
+    liveSeconds % 60
+  ).padStart(2, '0')}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,15 +119,20 @@ export const Home: React.FC<HomeProps> = ({
   };
 
   return (
-    <div className="relative w-full overflow-x-hidden bg-[#03030A] text-white">
+    <div ref={pageRef} className="relative w-full overflow-x-hidden bg-[#03030A] text-white">
+      {/* Live interactive 3D starfield, mouse parallax & click shockwaves behind every section */}
+      <div className="fixed inset-0 z-0 opacity-65 pointer-events-none">
+        <CosmicNebulaCanvas />
+      </div>
+
       {/* =================================================================
           SECTION 1: ELECTRIC INDIGO ECLIPSE HERO
           ================================================================= */}
-      <section className="relative min-h-[calc(100vh-4rem)] w-full flex flex-col items-center justify-center px-5 pt-20 pb-16 overflow-hidden">
+      <section className="relative z-10 min-h-[calc(100vh-4rem)] w-full flex flex-col items-center justify-center px-5 pt-20 pb-16 overflow-hidden">
         {/* Giant glowing neon eclipse crescent arc sweeping across top half */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 -top-[420px] sm:-top-[470px] -translate-x-1/2 w-[780px] sm:w-[980px] h-[780px] sm:h-[980px] rounded-full"
+          className="animate-eclipse-breath pointer-events-none absolute left-1/2 -top-[420px] sm:-top-[470px] w-[780px] sm:w-[980px] h-[780px] sm:h-[980px] rounded-full"
           style={{
             background:
               'radial-gradient(circle at 50% 62%, rgba(28,22,120,0.45) 0%, rgba(12,10,48,0.88) 54%, #03030A 72%)',
@@ -104,7 +143,7 @@ export const Home: React.FC<HomeProps> = ({
         {/* Secondary soft royal blue/violet ambient bloom */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 -top-10 -translate-x-1/2 w-[900px] h-[420px] rounded-full blur-[110px] opacity-55"
+          className="animate-eclipse-breath pointer-events-none absolute left-1/2 -top-10 w-[900px] h-[420px] rounded-full blur-[110px] opacity-55"
           style={{
             background:
               'radial-gradient(ellipse at center, #3730A3 0%, #4C1D95 45%, transparent 75%)',
@@ -115,7 +154,7 @@ export const Home: React.FC<HomeProps> = ({
           aria-hidden="true"
           viewBox="0 0 1200 500"
           fill="none"
-          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[1080px] max-w-[140vw] h-auto"
+          className="animate-eclipse-rim pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[1080px] max-w-[140vw] h-auto"
         >
           <defs>
             <linearGradient id="eclipseRim" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -151,10 +190,9 @@ export const Home: React.FC<HomeProps> = ({
         <div className="relative z-10 w-full max-w-5xl mx-auto flex flex-col items-center text-center mt-10 sm:mt-14">
           {/* Ultra-wide spaced geometric headline overlapping the arc */}
           <h1
-            className="text-4xl sm:text-6xl md:text-7xl font-medium uppercase tracking-[0.58em] sm:tracking-[0.82em] pl-[0.58em] sm:pl-[0.82em] text-white select-none"
+            className="animate-letter-glow text-4xl sm:text-6xl md:text-7xl font-medium uppercase tracking-[0.58em] sm:tracking-[0.82em] pl-[0.58em] sm:pl-[0.82em] text-white select-none"
             style={{
               fontFamily: "'Space Grotesk', sans-serif",
-              textShadow: '0 0 36px rgba(129,140,248,0.55)',
             }}
           >
             VAANI
@@ -242,7 +280,7 @@ export const Home: React.FC<HomeProps> = ({
       {/* =================================================================
           SECTION 2: FAST. INTELLIGENT. MULTILINGUAL. (Split Phone Card)
           ================================================================= */}
-      <section className="relative max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-28">
+      <section className="reveal-section relative z-10 max-w-6xl mx-auto px-5 sm:px-8 py-20 sm:py-28">
         <div
           className="relative rounded-[28px] border border-white/[0.08] overflow-hidden grid grid-cols-1 lg:grid-cols-2 items-center gap-10 px-8 sm:px-14 pt-12 sm:pt-16 pb-0"
           style={{
@@ -281,7 +319,7 @@ export const Home: React.FC<HomeProps> = ({
 
           {/* Right Sleek Phone Voice UI Mockup */}
           <div className="flex justify-center lg:justify-end">
-            <div className="relative w-full max-w-[300px] rounded-t-[36px] border-t border-x border-indigo-400/30 bg-[#050512]/95 px-6 pt-5 pb-10 shadow-[0_-10px_60px_rgba(99,102,241,0.28)]">
+            <div className="animate-float-gentle relative w-full max-w-[300px] rounded-t-[36px] border-t border-x border-indigo-400/30 bg-[#050512]/95 px-6 pt-5 pb-10 shadow-[0_-10px_60px_rgba(99,102,241,0.28)]">
               <div className="flex items-center justify-between text-white/70">
                 <Settings2 className="w-4 h-4" />
                 <span className="text-[11px] font-semibold tracking-[0.22em] uppercase">
@@ -291,17 +329,22 @@ export const Home: React.FC<HomeProps> = ({
               </div>
 
               <div className="mt-6 text-center">
-                <div className="text-3xl font-light tracking-widest text-white/55 tabular-nums">
-                  00:00:05
+                <div className="text-3xl font-light tracking-widest text-white/80 tabular-nums">
+                  {formattedTimer}
                 </div>
-                <div className="mt-1 text-xs text-indigo-200/80">
+                <div className="mt-1 text-xs text-indigo-200/80 flex items-center justify-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
                   Live Neural Session
                 </div>
               </div>
 
-              {/* Embedded glowing dot globe + active ring */}
+              {/* Embedded glowing dot globe + active pulsing ring */}
               <div className="relative mt-4 flex items-center justify-center">
                 <EclipseGlobeCanvas size={230} />
+                <span
+                  aria-hidden="true"
+                  className="animate-ring-ping absolute w-24 h-24 rounded-full border border-indigo-400/70 pointer-events-none"
+                />
                 <button
                   type="button"
                   onClick={onSpeakWithMic}
@@ -318,11 +361,11 @@ export const Home: React.FC<HomeProps> = ({
       {/* =================================================================
           SECTION 3: PRIVATE & SECURE (Backlit Eclipse Sphere + 4 Cards)
           ================================================================= */}
-      <section className="relative max-w-6xl mx-auto px-5 sm:px-8 py-24 text-center overflow-hidden">
-        {/* Backlit dark eclipse orb */}
+      <section className="reveal-section relative z-10 max-w-6xl mx-auto px-5 sm:px-8 py-24 text-center overflow-hidden">
+        {/* Backlit dark eclipse orb with live sweeping solar flare */}
         <div
           aria-hidden="true"
-          className="relative mx-auto w-56 h-56 sm:w-64 sm:h-64 rounded-full mb-10"
+          className="animate-flare-sweep relative mx-auto w-56 h-56 sm:w-64 sm:h-64 rounded-full mb-10"
           style={{
             background: 'radial-gradient(circle at 65% 50%, #09091A 0%, #03030A 70%)',
             boxShadow:
@@ -362,7 +405,7 @@ export const Home: React.FC<HomeProps> = ({
       {/* =================================================================
           SECTION 4: 3D DOT-MATRIX GLOBE (11 Languages & 44 Modes)
           ================================================================= */}
-      <section className="relative max-w-6xl mx-auto px-5 sm:px-8 py-24 flex flex-col items-center">
+      <section className="reveal-section relative z-10 max-w-6xl mx-auto px-5 sm:px-8 py-24 flex flex-col items-center">
         <div className="relative w-full flex flex-col md:flex-row items-center justify-center gap-8 md:gap-14">
           <div className="text-center md:text-right order-2 md:order-1">
             <div
@@ -404,7 +447,7 @@ export const Home: React.FC<HomeProps> = ({
       {/* =================================================================
           SECTION 5: FINAL CTA
           ================================================================= */}
-      <section className="relative max-w-4xl mx-auto px-5 sm:px-8 py-28 text-center">
+      <section className="reveal-section relative z-10 max-w-4xl mx-auto px-5 sm:px-8 py-28 text-center">
         <h2
           className="text-2xl sm:text-4xl font-medium tracking-tight text-white/90"
           style={{ fontFamily: "'Space Grotesk', sans-serif" }}
