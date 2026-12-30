@@ -10,12 +10,15 @@ export const AuthModal: React.FC = () => {
     closeAuthModal,
     signIn,
     signUp,
+    verifySignupOtp,
+    resendSignupOtp,
     signOut,
   } = useAuth();
 
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup' | 'otp'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -26,6 +29,23 @@ export const AuthModal: React.FC = () => {
     e.preventDefault();
     setError(null);
     setInfo(null);
+
+    if (mode === 'otp') {
+      if (otp.trim().length < 6) {
+        setError('Please enter the 6-digit OTP code from your email.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const res = await verifySignupOtp(email, otp);
+        if (res.error) setError(res.error);
+        if (res.message) setInfo(res.message);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (!email.trim() || password.length < 6) {
       setError('Please enter a valid email and a password of at least 6 characters.');
       return;
@@ -34,8 +54,15 @@ export const AuthModal: React.FC = () => {
     setSubmitting(true);
     try {
       const res = mode === 'signin' ? await signIn(email, password) : await signUp(email, password);
-      if (res.error) setError(res.error);
-      if (res.message) setInfo(res.message);
+      if (res.error) {
+        setError(res.error);
+      } else if (mode === 'signup' && 'needsOtp' in res && res.needsOtp) {
+        setMode('otp');
+        setOtp('');
+        setInfo(res.message || 'Check your email for the 6-digit OTP verification code.');
+      } else if (res.message) {
+        setInfo(res.message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -54,7 +81,13 @@ export const AuthModal: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-5 h-5 text-indigo-300" />
             <h2 className="text-base font-semibold tracking-tight">
-              {user ? 'Your Private Workspace' : mode === 'signin' ? 'Sign In to Vaani AI' : 'Create Study Account'}
+              {user
+                ? 'Your Private Workspace'
+                : mode === 'otp'
+                ? 'Verify Email OTP'
+                : mode === 'signin'
+                ? 'Sign In to Vaani AI'
+                : 'Create Study Account'}
             </h2>
           </div>
           <button
@@ -106,30 +139,53 @@ export const AuthModal: React.FC = () => {
             )}
 
             <div className="space-y-3">
-              <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400/60">
-                <Mail className="w-4 h-4 text-white/40 shrink-0" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Student email address"
-                  className="flex-1 bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
-                />
-              </div>
+              {mode === 'otp' ? (
+                <div className="space-y-2">
+                  <div className="text-xs text-white/65">
+                    Enter the 6-digit OTP sent to <span className="text-indigo-300 font-medium">{email}</span>:
+                  </div>
+                  <div className="flex items-center gap-2 rounded-xl border border-indigo-400/35 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400">
+                    <Lock className="w-4 h-4 text-indigo-300 shrink-0" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={8}
+                      required
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                      placeholder="123456"
+                      className="flex-1 bg-transparent text-center text-lg font-semibold tracking-[0.4em] text-white placeholder:text-white/25 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400/60">
+                    <Mail className="w-4 h-4 text-white/40 shrink-0" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Student email address"
+                      className="flex-1 bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
+                    />
+                  </div>
 
-              <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400/60">
-                <Lock className="w-4 h-4 text-white/40 shrink-0" />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password (min 6 characters)"
-                  className="flex-1 bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
-                />
-              </div>
+                  <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400/60">
+                    <Lock className="w-4 h-4 text-white/40 shrink-0" />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Password (min 6 characters)"
+                      className="flex-1 bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
             </div>
 
             {error && (
@@ -149,11 +205,38 @@ export const AuthModal: React.FC = () => {
               className="vaani-btn-primary w-full rounded-full py-2.5 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {mode === 'signin' ? 'Sign In' : 'Create Account'}
+              {mode === 'otp' ? 'Verify OTP & Sign In' : mode === 'signin' ? 'Sign In' : 'Create Account'}
             </button>
 
             <div className="text-center text-xs text-white/55 pt-1">
-              {mode === 'signin' ? (
+              {mode === 'otp' ? (
+                <div className="flex items-center justify-center gap-4">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setError(null);
+                      setInfo(null);
+                      const res = await resendSignupOtp(email);
+                      if (res.error) setError(res.error);
+                      if (res.message) setInfo(res.message);
+                    }}
+                    className="text-indigo-300 hover:underline font-medium cursor-pointer"
+                  >
+                    Resend OTP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('signin');
+                      setError(null);
+                      setInfo(null);
+                    }}
+                    className="text-white/55 hover:text-white cursor-pointer"
+                  >
+                    Back to Sign In
+                  </button>
+                </div>
+              ) : mode === 'signin' ? (
                 <>
                   New student?{' '}
                   <button

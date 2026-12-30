@@ -16,7 +16,9 @@ interface AuthContextValue {
   openAuthModal: () => void;
   closeAuthModal: () => void;
   signIn: (email: string, password: string) => Promise<AuthResult>;
-  signUp: (email: string, password: string) => Promise<AuthResult>;
+  signUp: (email: string, password: string) => Promise<AuthResult & { needsOtp?: boolean }>;
+  verifySignupOtp: (email: string, token: string) => Promise<AuthResult>;
+  resendSignupOtp: (email: string) => Promise<AuthResult>;
   signInWithGoogle: () => Promise<AuthResult>;
   signOut: () => Promise<void>;
 }
@@ -76,20 +78,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: error ? error.message : null };
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string): Promise<AuthResult> => {
+  const signUp = useCallback(
+    async (email: string, password: string): Promise<AuthResult & { needsOtp?: boolean }> => {
+      const sb = getSupabaseClient();
+      if (!sb) {
+        return { error: 'Supabase auth is not configured on this deployment (missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).' };
+      }
+      const { data, error } = await sb.auth.signUp({ email: email.trim(), password });
+      if (error) return { error: error.message };
+      if (!data.session) {
+        return {
+          error: null,
+          needsOtp: true,
+          message: 'We sent a verification code (OTP) to your email inbox. Enter the 6-digit code below to activate your account.',
+        };
+      }
+      return { error: null, needsOtp: false, message: 'Account created and signed in!' };
+    },
+    []
+  );
+
+  const verifySignupOtp = useCallback(async (email: string, token: string): Promise<AuthResult> => {
     const sb = getSupabaseClient();
-    if (!sb) {
-      return { error: 'Supabase auth is not configured on this deployment (missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).' };
-    }
-    const { data, error } = await sb.auth.signUp({ email: email.trim(), password });
+    if (!sb) return { error: 'Supabase auth is not configured.' };
+    const { error } = await sb.auth.verifyOtp({
+      email: email.trim(),
+      token: token.trim(),
+      type: 'signup',
+    });
     if (error) return { error: error.message };
-    if (!data.session) {
-      return {
-        error: null,
-        message: 'Account created! Please check your email inbox to verify your account before signing in.',
-      };
-    }
-    return { error: null, message: 'Account created and signed in!' };
+    return { error: null, message: 'Email verified! Signing you in...' };
+  }, []);
+
+  const resendSignupOtp = useCallback(async (email: string): Promise<AuthResult> => {
+    const sb = getSupabaseClient();
+    if (!sb) return { error: 'Supabase auth is not configured.' };
+    const { error } = await sb.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+    });
+    if (error) return { error: error.message };
+    return { error: null, message: 'A fresh OTP code has been sent to your email.' };
   }, []);
 
   const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
@@ -125,6 +154,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         closeAuthModal: () => setIsAuthModalOpen(false),
         signIn,
         signUp,
+        verifySignupOtp,
+        resendSignupOtp,
         signInWithGoogle,
         signOut,
       }}
