@@ -36,9 +36,22 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const MAX_BASE64_LENGTH = 14 * 1024 * 1024;
 const MAX_IMAGES = 6;
-const PRIMARY_FAST_MODEL = 'gemini-3.5-flash-lite';
-const FALLBACK_FAST_MODEL = 'gemini-3.5-flash';
-const TIMEOUT_MS = 28000;
+const FAST_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const TIMEOUT_MS = 22000;
+const PER_MODEL_TIMEOUT_MS = 9000;
+
+function extractQuestionsLocally(text: string): string[] {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 8);
+  const matched = lines.filter(
+    (l) =>
+      /^(q\s*\d+|question\s*\d+|\d+[\).])\s+/i.test(l) ||
+      (l.endsWith('?') && l.length > 18)
+  );
+  return matched.slice(0, 60);
+}
 
 function normalizeBody(rawBody: unknown): AnalyzeRequestBody {
   if (!rawBody) return {};
@@ -197,22 +210,50 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       },
     };
 
-    let response;
-    try {
-      response = await ai.models.generateContent({
-        model: PRIMARY_FAST_MODEL,
-        ...requestPayload,
-      });
-    } catch (primaryErr) {
-      if (controller.signal.aborted) throw primaryErr;
-      console.warn(
-        `[api/analyze-study-material] ${PRIMARY_FAST_MODEL} failed, falling back to ${FALLBACK_FAST_MODEL}:`,
-        primaryErr instanceof Error ? primaryErr.message : primaryErr
-      );
-      response = await ai.models.generateContent({
-        model: FALLBACK_FAST_MODEL,
-        ...requestPayload,
-      });
+    let response: { text?: string } | null = null;
+    let lastErr: unknown = null;
+
+    for (const modelName of FAST_MODELS) {
+      if (controller.signal.aborted) break;
+      const attemptController = new AbortController();
+      const attemptTimer = setTimeout(() => attemptController.abort(), PER_MODEL_TIMEOUT_MS);
+      try {
+        response = await ai.models.generateContent({
+          model: modelName,
+          contents: [{ role: 'user', parts }],
+          config: {
+            ...requestPayload.config,
+            thinkingConfig: undefined,
+            abortSignal: attemptController.signal,
+          },
+        });
+        clearTimeout(attemptTimer);
+        break;
+      } catch (err) {
+        clearTimeout(attemptTimer);
+        lastErr = err;
+        console.warn(
+          `[api/analyze-study-material] ${modelName} failed:`,
+          err instanceof Error ? err.message : err
+        );
+      }
+    }
+
+    if (!response) {
+      // Never fail a selectable-text PDF / .txt upload when Gemini is slow!
+      if (hasClientText) {
+        const localQuestions = extractQuestionsLocally(rawText);
+        res.status(200).json({
+          title,
+          summary: rawText.slice(0, 500).trim() + (rawText.length > 500 ? '...' : ''),
+          extracted_questions: localQuestions,
+          topicTags: ['Study Material'],
+          rawText,
+          fallbackUsed: true,
+        });
+        return;
+      }
+      throw lastErr || new Error('All Gemini extraction models failed to respond.');
     }
 
     const responseText = response.text?.trim();
