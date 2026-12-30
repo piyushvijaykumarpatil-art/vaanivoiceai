@@ -211,6 +211,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
     };
 
     let response: { text?: string } | null = null;
+    let usedModel = FAST_MODELS[0];
     let lastErr: unknown = null;
 
     for (const modelName of FAST_MODELS) {
@@ -227,6 +228,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
             abortSignal: attemptController.signal,
           },
         });
+        usedModel = modelName;
         clearTimeout(attemptTimer);
         break;
       } catch (err) {
@@ -292,7 +294,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       extracted_questions: extractedQuestions,
       extractedQuestions,
       rawText: finalRawText.slice(0, 60000),
-      modelUsed: PRIMARY_FAST_MODEL,
+      modelUsed: usedModel,
     });
   } catch (err: unknown) {
     const isAbort =
