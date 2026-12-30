@@ -38,6 +38,28 @@ interface ChatRequestBody {
 const CHAT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 const TIMEOUT_MS = 22000;
 const PER_MODEL_TIMEOUT_MS = 10000;
+const MAX_MESSAGE_CHARS = 4000;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const ipHits = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(req: ServerlessRequest): boolean {
+  const headers = (req as { headers?: Record<string, string | string[] | undefined> }).headers || {};
+  const forwarded = headers['x-forwarded-for'];
+  const rawIp = Array.isArray(forwarded) ? forwarded[0] : forwarded || 'unknown';
+  const ip = String(rawIp).split(',')[0].trim() || 'unknown';
+  const now = Date.now();
+  const entry = ipHits.get(ip);
+  if (!entry || now > entry.resetAt) {
+    ipHits.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
 
 function normalizeBody(rawBody: unknown): ChatRequestBody {
   if (!rawBody) return {};
@@ -106,8 +128,16 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
     return;
   }
 
+  if (!checkRateLimit(req)) {
+    res.status(429).json({
+      error: 'Too many requests. Please wait a minute before sending another study question.',
+      code: 'RATE_LIMITED',
+    });
+    return;
+  }
+
   const body = normalizeBody(req.body);
-  const message = (body.message || body.text || '').trim();
+  const message = (body.message || body.text || '').trim().slice(0, MAX_MESSAGE_CHARS);
   const inlineData =
     body.inlineData?.data && body.inlineData?.mimeType ? body.inlineData : undefined;
 
