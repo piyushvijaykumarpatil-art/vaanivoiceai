@@ -106,8 +106,16 @@ function AppContent() {
   const chatAbortRef = useRef<AbortController | null>(null);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
   const audioAbortRef = useRef<AbortController | null>(null);
-  const { user } = useAuth();
+  const { user, loading: authLoading, openAuthModal } = useAuth();
   const { memories, setMemoryMode } = useMemory();
+
+  const requireAuth = useCallback((): boolean => {
+    if (!user) {
+      openAuthModal();
+      return false;
+    }
+    return true;
+  }, [user, openAuthModal]);
 
   const [sessionId] = useState<string>(() => {
     const saved = localStorage.getItem(SESSION_KEY);
@@ -317,12 +325,13 @@ function AppContent() {
   );
 
   const handleToggleCall = useCallback(() => {
+    if (!requireAuth()) return;
     if (isLiveConnected || isLiveConnecting) {
       disconnectLive();
     } else {
       connectLive();
     }
-  }, [isLiveConnected, isLiveConnecting, connectLive, disconnectLive]);
+  }, [requireAuth, isLiveConnected, isLiveConnecting, connectLive, disconnectLive]);
 
   const handleStopStreaming = useCallback(() => {
     chatAbortRef.current?.abort();
@@ -334,6 +343,7 @@ function AppContent() {
 
   const runStreamingChat = useCallback(
     async (promptText: string, explicitImage?: AttachedImageData) => {
+      if (!requireAuth()) return;
       const trimmed = promptText.trim();
       const imageToSend = explicitImage || attachedImage || undefined;
       if (!trimmed && !imageToSend) return;
@@ -478,6 +488,7 @@ function AppContent() {
 
   const handleUnifiedSend = useCallback(
     (text: string) => {
+      if (!requireAuth()) return;
       if (isLiveConnected && !attachedImage && !typeOnlyMode) {
         const sentLive = sendRealtimeText(text);
         if (sentLive) {
@@ -500,6 +511,7 @@ function AppContent() {
 
   const handleInstantImageSolve = useCallback(
     (image: AttachedImageData) => {
+      if (!requireAuth()) return;
       navigate('chat');
       void runStreamingChat(
         'Solve the questions shown in this image cleanly with step-by-step calculations and clear headings.',
@@ -539,6 +551,7 @@ function AppContent() {
 
   const handleHomeFileUpload = useCallback(
     async (file: File) => {
+      if (!requireAuth()) return;
       navigate('chat');
       const loadingId = `file_load_${Date.now()}`;
       setMessages((prev) => [
@@ -613,12 +626,14 @@ function AppContent() {
             onChangeLanguage={(lang) => setSettings((s) => ({ ...s, language: lang }))}
             onStartChat={() => navigate('chat')}
             onSpeakWithMic={() => {
+              if (!requireAuth()) return;
               navigate('chat');
               if (!isLiveConnected && !isLiveConnecting) {
                 connectLive();
               }
             }}
             onSubmitPrompt={(prompt) => {
+              if (!requireAuth()) return;
               navigate('chat');
               void handleUnifiedSend(prompt);
             }}
@@ -627,7 +642,30 @@ function AppContent() {
           />
         )}
 
-        {route === 'chat' && (
+        {route === 'chat' && !authLoading && !user && (
+          <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-5 bg-[#03030A]">
+            <div className="w-full max-w-md rounded-2xl border border-indigo-400/25 bg-[#080816]/90 p-8 text-center shadow-[0_0_60px_rgba(79,70,229,0.22)]">
+              <h2
+                className="text-2xl font-semibold text-white tracking-tight"
+                style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+              >
+                Sign in to start studying
+              </h2>
+              <p className="mt-2.5 text-sm text-white/60 leading-relaxed">
+                Create your free student account so your uploaded PDFs, `.txt` notes, images, and chat history stay private and separate from other users.
+              </p>
+              <button
+                type="button"
+                onClick={openAuthModal}
+                className="vaani-btn-primary mt-6 rounded-full px-8 py-3 text-sm font-semibold cursor-pointer"
+              >
+                Sign In / Create Account
+              </button>
+            </div>
+          </div>
+        )}
+
+        {route === 'chat' && user && (
           <ChatPage
             language={settings.language}
             onLanguageChange={(lang) => setSettings((s) => ({ ...s, language: lang }))}
