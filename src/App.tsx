@@ -509,19 +509,58 @@ function AppContent() {
     [navigate, runStreamingChat]
   );
 
+  const handleMaterialSelectedWithChat = useCallback((material: StudyMaterial | null) => {
+    setActiveMaterial(material);
+    if (!material) return;
+    const typeLabel = material.fileType === 'txt' ? 'TXT' : material.fileType === 'image' ? 'Image' : 'PDF';
+    const userMsg: ChatDisplayMessage = {
+      id: `file_u_${Date.now()}`,
+      sender: 'user',
+      text: `Uploaded ${typeLabel}: ${material.title}`,
+      timestamp: new Date(),
+    };
+    const summaryLines = [
+      `**${material.title}** is loaded and ready for study!`,
+      material.summary ? `\n${material.summary}` : '',
+      material.extractedQuestions.length > 0
+        ? `\n\nExtracted **${material.extractedQuestions.length} questions** — tap any question above or ask me to explain one step by step.`
+        : '\n\nAsk any question about this material below!',
+    ]
+      .filter(Boolean)
+      .join('');
+    const aiMsg: ChatDisplayMessage = {
+      id: `file_a_${Date.now() + 1}`,
+      sender: 'ai',
+      text: summaryLines,
+      timestamp: new Date(),
+    };
+    setMessages((prev) => [...prev, userMsg, aiMsg]);
+  }, []);
+
   const handleHomeFileUpload = useCallback(
     async (file: File) => {
       navigate('chat');
+      const loadingId = `file_load_${Date.now()}`;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: loadingId,
+          sender: 'user',
+          text: `Uploading: ${file.name}...`,
+          timestamp: new Date(),
+        },
+      ]);
       try {
         const result = await analyzeAndSaveStudyFile(file);
-        setActiveMaterial(result.material);
+        setMessages((prev) => prev.filter((m) => m.id !== loadingId));
         setSavedMaterials((prev) => [
           result.material,
           ...prev.filter((m) => m.id !== result.material.id),
         ]);
+        handleMaterialSelectedWithChat(result.material);
       } catch (err: unknown) {
         setMessages((prev) => [
-          ...prev,
+          ...prev.filter((m) => m.id !== loadingId),
           {
             id: `err_${Date.now()}`,
             sender: 'ai',
@@ -532,7 +571,7 @@ function AppContent() {
         ]);
       }
     },
-    [navigate]
+    [navigate, handleMaterialSelectedWithChat]
   );
 
   const handleToggleGhostMode = useCallback(() => {
@@ -601,7 +640,7 @@ function AppContent() {
             onStudyModeChange={setStudyMode}
             activeMaterial={activeMaterial}
             savedMaterials={savedMaterials}
-            onMaterialSelected={setActiveMaterial}
+            onMaterialSelected={handleMaterialSelectedWithChat}
             onMaterialsChange={setSavedMaterials}
             onImageAttached={setAttachedImage}
             onInstantImageSolve={handleInstantImageSolve}

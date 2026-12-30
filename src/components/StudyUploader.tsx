@@ -91,6 +91,7 @@ export const StudyUploader: React.FC<StudyUploaderProps> = ({
           status: 'done',
           message: `Sent (${compressed.approxKB} KB)`,
         });
+        window.setTimeout(() => setPreview(null), 900);
         onInstantImageSolve(imagePayload);
         return;
       } catch (err: unknown) {
@@ -138,6 +139,7 @@ export const StudyUploader: React.FC<StudyUploaderProps> = ({
       });
       onMaterialsChange([saved, ...savedMaterials.filter((m) => m.id !== saved.id)]);
       onMaterialSelected(saved);
+      window.setTimeout(() => setPreview(null), 1100);
     } catch (err: unknown) {
       setPreview({
         filename: file.name,
