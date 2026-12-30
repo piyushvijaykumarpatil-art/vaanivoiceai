@@ -394,10 +394,22 @@ function AppContent() {
           : trimmed;
 
         const materialContext = activeMaterial
-          ? `Title: ${activeMaterial.title}\nTopic: ${activeMaterial.topic}\nSummary: ${activeMaterial.summary}\nQuestions:\n${activeMaterial.extractedQuestions
-              .slice(0, 20)
-              .map((q, i) => `${i + 1}. ${q}`)
-              .join('\n')}`
+          ? [
+              `Title: ${activeMaterial.title}`,
+              `Topic: ${activeMaterial.topic}`,
+              activeMaterial.summary ? `Summary:\n${activeMaterial.summary}` : '',
+              activeMaterial.extractedQuestions.length > 0
+                ? `Questions:\n${activeMaterial.extractedQuestions
+                    .slice(0, 25)
+                    .map((q, i) => `${i + 1}. ${q}`)
+                    .join('\n')}`
+                : '',
+              activeMaterial.rawText
+                ? `Document Text:\n${activeMaterial.rawText.slice(0, 4500)}`
+                : '',
+            ]
+              .filter(Boolean)
+              .join('\n\n')
           : undefined;
 
         const fullReply = await streamChatMessage({

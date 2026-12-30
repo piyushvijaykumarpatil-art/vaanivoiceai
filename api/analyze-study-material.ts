@@ -36,7 +36,7 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const MAX_BASE64_LENGTH = 14 * 1024 * 1024;
 const MAX_IMAGES = 6;
-const FAST_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const FAST_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 const TIMEOUT_MS = 22000;
 const PER_MODEL_TIMEOUT_MS = 9000;
 

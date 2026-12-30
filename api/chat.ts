@@ -35,7 +35,7 @@ interface ChatRequestBody {
   };
 }
 
-const CHAT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const CHAT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 const TIMEOUT_MS = 22000;
 const PER_MODEL_TIMEOUT_MS = 10000;
 const MAX_MESSAGE_CHARS = 4000;
