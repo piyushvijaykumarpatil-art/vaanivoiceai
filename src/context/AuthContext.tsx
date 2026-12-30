@@ -32,6 +32,14 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
 }
 
+function formatAuthError(raw?: string | null): string {
+  const clean = (raw || '').trim();
+  if (!clean || clean === '{}') {
+    return 'Unable to send OTP email to this address right now. Please try again in a moment.';
+  }
+  return clean;
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -123,7 +131,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error: 'Supabase auth is not configured on this deployment (missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).' };
       }
       const { data, error } = await sb.auth.signUp({ email: email.trim(), password });
-      if (error) return { error: error.message };
+      if (error) return { error: formatAuthError(error.message) };
 
       // Supabase returns an empty identities array when the email is already registered
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
