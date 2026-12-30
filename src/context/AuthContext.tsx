@@ -45,8 +45,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .getSession()
       .then(({ data }) => {
         if (!mounted) return;
-        setSession(data.session ?? null);
-        setUser(data.session?.user ?? null);
+        const candidate = data.session?.user ?? null;
+        if (candidate && !candidate.email_confirmed_at) {
+          void sb.auth.signOut().catch(() => {});
+          setSession(null);
+          setUser(null);
+        } else {
+          setSession(data.session ?? null);
+          setUser(candidate);
+        }
         setLoading(false);
       })
       .catch(() => {
@@ -55,10 +62,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const { data: listener } = sb.auth.onAuthStateChange((_event, nextSession) => {
       if (!mounted) return;
+      const candidate = nextSession?.user ?? null;
+      if (candidate && !candidate.email_confirmed_at) {
+        setSession(null);
+        setUser(null);
+        setLoading(false);
+        return;
+      }
       setSession(nextSession ?? null);
-      setUser(nextSession?.user ?? null);
+      setUser(candidate);
       setLoading(false);
-      if (nextSession?.user) {
+      if (candidate) {
         setIsAuthModalOpen(false);
       }
     });
@@ -74,8 +88,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!sb) {
       return { error: 'Supabase auth is not configured on this deployment (missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).' };
     }
-    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
-    return { error: error ? error.message : null };
+    const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) return { error: error.message };
+    if (data.user && !data.user.email_confirmed_at) {
+      await sb.auth.signOut().catch(() => {});
+      return { error: 'Your email is not verified yet. Please open your Gmail inbox and click the confirmation link first.' };
+    }
+    return { error: null };
   }, []);
 
   const signUp = useCallback(
@@ -86,7 +105,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const { data, error } = await sb.auth.signUp({ email: email.trim(), password });
       if (error) return { error: error.message };
-      if (!data.session) {
+      if (!data.session || !data.user?.email_confirmed_at) {
+        if (data.session) {
+          await sb.auth.signOut().catch(() => {});
+        }
         return {
           error: null,
           needsOtp: true,
