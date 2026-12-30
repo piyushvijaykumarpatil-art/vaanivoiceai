@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthModal } from './components/AuthModal';
 import { Navbar, type AppRoute } from './components/Navbar';
 import { Home } from './pages/Home';
 import { ChatPage } from './pages/Chat';
@@ -104,6 +106,7 @@ function AppContent() {
   const chatAbortRef = useRef<AbortController | null>(null);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
   const audioAbortRef = useRef<AbortController | null>(null);
+  const { user } = useAuth();
   const { memories, setMemoryMode } = useMemory();
 
   const [sessionId] = useState<string>(() => {
@@ -150,15 +153,20 @@ function AppContent() {
     setMemoryMode(ghostMode ? 'no-memory' : settings.memoryMode);
   }, [settings, ghostMode, setMemoryMode]);
 
-  // Initial health & saved study materials check
+  // Initial health & per-user saved study materials check (resets cleanly on user switch)
   useEffect(() => {
     checkServerHealth().then((health) => {
       setHasServerKey(health.hasApiKey);
     });
+  }, []);
+
+  useEffect(() => {
+    setActiveMaterial(null);
+    setMessages([]);
     listStudyMaterials().then((mats) => {
       setSavedMaterials(mats);
     });
-  }, []);
+  }, [user?.id]);
 
   const handleLiveTranscriptUpdate = useCallback((msg: TranscriptMessage) => {
     setMessages((prev) => {
@@ -658,7 +666,10 @@ function AppContent() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AppContent />
+      <AuthProvider>
+        <AppContent />
+        <AuthModal />
+      </AuthProvider>
     </ThemeProvider>
   );
 }

@@ -1,10 +1,26 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { type SupabaseClient } from '@supabase/supabase-js';
 import type { StudyMaterial, StudySessionRecord } from '../types';
+import { getSupabaseClient } from './supabaseClient';
 
 const LOCAL_MATERIALS_KEY = 'vaani_study_materials_v1';
 const LOCAL_SESSIONS_KEY = 'vaani_study_sessions_v1';
 const LOCAL_FILE_CACHE_KEY = 'vaani_study_file_cache_v1';
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+
+function getUserScopedKey(base: string, userId?: string | null): string {
+  return userId ? `${base}:${userId}` : `${base}:guest`;
+}
+
+async function resolveActiveUserId(): Promise<string | null> {
+  const sb = getSupabaseClient();
+  if (!sb) return null;
+  try {
+    const { data } = await sb.auth.getUser();
+    return data.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function getFileCacheKey(file: File): string {
   return `${file.name.trim().toLowerCase()}::${file.size}`;
@@ -91,32 +107,8 @@ async function renderPdfPagesToCompressedImages(
   return images;
 }
 
-let cachedBrowserSupabase: SupabaseClient | null | undefined;
-
-/**
- * Reuses browser-side Supabase anon client if VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
- * are configured. Otherwise returns null and falls back cleanly to /api/study/* + localStorage.
- */
 function getBrowserSupabase(): SupabaseClient | null {
-  if (cachedBrowserSupabase !== undefined) return cachedBrowserSupabase;
-
-  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-  if (url && anonKey) {
-    try {
-      cachedBrowserSupabase = createClient(url, anonKey, {
-        auth: { persistSession: false },
-      });
-      return cachedBrowserSupabase;
-    } catch {
-      cachedBrowserSupabase = null;
-      return null;
-    }
-  }
-
-  cachedBrowserSupabase = null;
-  return null;
+  return getSupabaseClient();
 }
 
 function mapMaterialRow(row: Record<string, unknown>): StudyMaterial {
@@ -138,7 +130,7 @@ function mapMaterialRow(row: Record<string, unknown>): StudyMaterial {
       ? row.extracted_questions.map(String)
       : [],
     rawText: String(row.raw_text || ''),
-    fileType: row.file_type === 'image' ? 'image' : 'pdf',
+    fileType: row.file_type === 'image' ? 'image' : row.file_type === 'txt' ? 'txt' : 'pdf',
     createdAt: String(row.created_at || new Date().toISOString()),
   };
 }
@@ -178,9 +170,9 @@ function writeLocal<T>(key: string, value: T): void {
 /**
  * Validates file type & max 10 MB size limit.
  */
-export function validateStudyFile(file: File): { valid: boolean; type?: 'pdf' | 'image'; error?: string } {
+export function validateStudyFile(file: File): { valid: boolean; type?: 'pdf' | 'image' | 'txt'; error?: string } {
   if (file.size > MAX_UPLOAD_BYTES) {
-    return { valid: false, error: 'File exceeds the 10 MB limit. Please upload a smaller PDF or image.' };
+    return { valid: false, error: 'File exceeds the 10 MB limit. Please upload a smaller PDF, TXT, or image.' };
   }
 
   const mime = file.type.toLowerCase();
@@ -188,6 +180,9 @@ export function validateStudyFile(file: File): { valid: boolean; type?: 'pdf' | 
 
   if (mime === 'application/pdf' || ext === 'pdf') {
     return { valid: true, type: 'pdf' };
+  }
+  if (mime === 'text/plain' || ext === 'txt' || ext === 'md') {
+    return { valid: true, type: 'txt' };
   }
   if (
     mime === 'image/png' ||
@@ -199,11 +194,12 @@ export function validateStudyFile(file: File): { valid: boolean; type?: 'pdf' | 
     return { valid: true, type: 'image' };
   }
 
-  return { valid: false, error: 'Unsupported format. Please upload a PDF, PNG, JPG, or WEBP file.' };
+  return { valid: false, error: 'Unsupported format. Please upload a PDF, TXT, PNG, JPG, or WEBP file.' };
 }
 
 /**
  * Extracts text from a PDF file client-side using pdfjs-dist.
+ * Uses Uint8Array for compatibility across Vite/Vercel builds.
  */
 export async function extractTextFromPdf(file: File): Promise<string> {
   const pdfjsLib = await import('pdfjs-dist');
@@ -211,7 +207,7 @@ export async function extractTextFromPdf(file: File): Promise<string> {
   pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
 
   const arrayBuffer = await file.arrayBuffer();
-  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+  const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
   const pdf = await loadingTask.promise;
 
   const maxPages = Math.min(pdf.numPages, 25);
@@ -396,20 +392,32 @@ export async function analyzeAndSaveStudyFile(
   let images: Array<{ mimeType: string; data: string }> | undefined;
   let mimeType = file.type || (validation.type === 'pdf' ? 'application/pdf' : 'image/jpeg');
 
-  if (validation.type === 'pdf') {
+  if (validation.type === 'txt') {
+    onStatus?.('Reading text file...');
+    rawText = (await file.text()).trim();
+    mimeType = 'text/plain';
+    if (!rawText) {
+      throw new Error('The uploaded .txt file is empty.');
+    }
+  } else if (validation.type === 'pdf') {
     onStatus?.('Extracting PDF text...');
     try {
       rawText = await extractTextFromPdf(file);
     } catch (err) {
-      console.warn('[studyService] PDF text extraction failed:', err);
+      console.warn('[studyService] PDF text extraction failed, falling back:', err);
     }
-    // Prefer client-side text extraction; fall back to compressed page images for scanned PDFs
+    // Prefer client-side text extraction; fall back to compressed page images or raw PDF base64
     if (rawText.trim().length < 25) {
-      onStatus?.('Scanned PDF — compressing pages...');
-      const rendered = await renderPdfPagesToCompressedImages(file, 3, 1280, 0.75);
-      if (rendered.length > 0) {
-        images = rendered;
-      } else {
+      onStatus?.('Reading scanned PDF...');
+      try {
+        const rendered = await renderPdfPagesToCompressedImages(file, 3, 1280, 0.75);
+        if (rendered.length > 0) {
+          images = rendered;
+        } else {
+          fileBase64 = await fileToBase64(file);
+          mimeType = 'application/pdf';
+        }
+      } catch {
         fileBase64 = await fileToBase64(file);
         mimeType = 'application/pdf';
       }
@@ -478,91 +486,70 @@ export async function analyzeAndSaveStudyFile(
 }
 
 export async function listStudyMaterials(): Promise<StudyMaterial[]> {
+  const userId = await resolveActiveUserId();
+  const storageKey = getUserScopedKey(LOCAL_MATERIALS_KEY, userId);
+
   const sb = getBrowserSupabase();
-  if (sb) {
+  if (sb && userId) {
     const { data, error } = await sb
       .from('study_materials')
       .select('*')
+      .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(50);
     if (!error && data) {
       const mapped = data.map((row) => mapMaterialRow(row as Record<string, unknown>));
-      writeLocal(LOCAL_MATERIALS_KEY, mapped);
+      writeLocal(storageKey, mapped);
       return mapped;
     }
   }
 
-  try {
-    const res = await fetch('/api/study/materials');
-    if (res.ok) {
-      const data = (await res.json()) as { materials?: Array<Record<string, unknown>> };
-      const mapped = (data.materials || []).map(mapMaterialRow);
-      writeLocal(LOCAL_MATERIALS_KEY, mapped);
-      return mapped;
-    }
-  } catch {
-    // Fall back to localStorage
-  }
-
-  return readLocal<StudyMaterial[]>(LOCAL_MATERIALS_KEY, []);
+  return readLocal<StudyMaterial[]>(storageKey, []);
 }
 
 export async function saveStudyMaterial(material: StudyMaterial): Promise<StudyMaterial> {
-  const current = readLocal<StudyMaterial[]>(LOCAL_MATERIALS_KEY, []);
-  const next = [material, ...current.filter((m) => m.id !== material.id)].slice(0, 50);
-  writeLocal(LOCAL_MATERIALS_KEY, next);
+  const userId = await resolveActiveUserId();
+  const storageKey = getUserScopedKey(LOCAL_MATERIALS_KEY, userId);
 
-  const dbRow = {
-    id: material.id,
-    title: material.title,
-    topic: material.topicTags.length ? material.topicTags.join(', ') : material.topic,
-    summary: material.summary,
-    extracted_questions: material.extractedQuestions,
-    raw_text: material.rawText,
-    created_at: material.createdAt,
-  };
+  const current = readLocal<StudyMaterial[]>(storageKey, []);
+  const next = [material, ...current.filter((m) => m.id !== material.id)].slice(0, 50);
+  writeLocal(storageKey, next);
 
   const sb = getBrowserSupabase();
-  if (sb) {
+  if (sb && userId) {
+    const dbRow = {
+      id: material.id,
+      user_id: userId,
+      title: material.title,
+      topic: material.topicTags.length ? material.topicTags.join(', ') : material.topic,
+      summary: material.summary,
+      extracted_questions: material.extractedQuestions,
+      raw_text: material.rawText,
+      file_type: material.fileType || 'pdf',
+      created_at: material.createdAt,
+    };
     const { error } = await sb.from('study_materials').upsert(dbRow);
     if (error) {
       console.warn('[studyService] Supabase study_materials upsert warning:', error.message);
     }
   }
 
-  try {
-    await fetch('/api/study/materials', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...dbRow,
-        topic_tags: material.topicTags,
-        file_type: material.fileType || 'pdf',
-      }),
-    });
-  } catch {
-    // Local cache already saved
-  }
-
   return material;
 }
 
 export async function deleteStudyMaterial(id: string): Promise<void> {
-  const current = readLocal<StudyMaterial[]>(LOCAL_MATERIALS_KEY, []);
+  const userId = await resolveActiveUserId();
+  const storageKey = getUserScopedKey(LOCAL_MATERIALS_KEY, userId);
+
+  const current = readLocal<StudyMaterial[]>(storageKey, []);
   writeLocal(
-    LOCAL_MATERIALS_KEY,
+    storageKey,
     current.filter((m) => m.id !== id)
   );
 
   const sb = getBrowserSupabase();
-  if (sb) {
-    await sb.from('study_materials').delete().eq('id', id);
-  }
-
-  try {
-    await fetch(`/api/study/materials/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  } catch {
-    // Ignore network error
+  if (sb && userId) {
+    await sb.from('study_materials').delete().eq('id', id).eq('user_id', userId);
   }
 }
 

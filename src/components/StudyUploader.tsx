@@ -21,7 +21,7 @@ import {
 
 interface UploadPreview {
   filename: string;
-  fileType: 'pdf' | 'image';
+  fileType: 'pdf' | 'image' | 'txt';
   status: 'uploading' | 'done' | 'error';
   message: string;
 }
@@ -161,7 +161,7 @@ export const StudyUploader: React.FC<StudyUploaderProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,application/pdf,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+        accept=".pdf,application/pdf,.txt,.md,text/plain,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
         className="hidden"
         onChange={handleFileChange}
       />
@@ -242,7 +242,7 @@ export const StudyUploader: React.FC<StudyUploaderProps> = ({
 
           {savedMaterials.length === 0 ? (
             <p className="text-[11px] text-slate-400 py-3 text-center">
-              No saved notes yet. Upload a PDF or exam paper image.
+              No saved notes yet. Upload a PDF, `.txt`, or exam paper image.
             </p>
           ) : (
             <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">

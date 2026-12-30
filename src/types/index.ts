@@ -171,7 +171,7 @@ export interface StudyMaterial {
   summary: string;
   extractedQuestions: string[];
   rawText: string;
-  fileType?: 'pdf' | 'image';
+  fileType?: 'pdf' | 'image' | 'txt';
   createdAt: string;
 }
 

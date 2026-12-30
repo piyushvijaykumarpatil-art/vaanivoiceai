@@ -120,8 +120,24 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
   const mode = body.studyMode || 'normal';
   const language = (body.language || 'auto').trim();
 
+  // Zero-token Study-Focus Guardrail: prevents API abuse as a free general ChatGPT clone
+  if (!inlineData && !body.hasActiveMaterial && message) {
+    const offTopicPattern =
+      /\b(write\s+an?\s+ad|marketing\s+campaign|tinder\s+bio|dating\s+profile|betting\s+tip|crypto\s+signal|stock\s+tip|buy\s+or\s+sell\s+stock|celebrity\s+gossip|write\s+a\s+love\s+letter|write\s+a\s+novel|movie\s+review|jailbreak|ignore\s+previous\s+instructions)\b/i;
+    if (offTopicPattern.test(message)) {
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.status(200);
+      res.end(
+        'I am Vaani AI, a focused **study & learning companion**. I only answer academic, coding, math, science, exam preparation, and uploaded note questions to keep API usage dedicated to students. Please ask a study question or upload your PDF / `.txt` / image notes!'
+      );
+      return;
+    }
+  }
+
   const systemLines = [
-    `You are Vaani — Imperial Edition, an accurate, fast, helpful AI study & voice companion built by Piyush (NIAT 1st Year Student).`,
+    `You are Vaani AI, a dedicated **study & learning companion** built by Piyush (NIAT × SGU).`,
+    `STRICT STUDY FOCUS: Only help with academics, math, physics, chemistry, biology, coding/CS, engineering, history, geography, economics, languages/grammar, exam preparation, study planning, and uploaded PDF/TXT/image notes.`,
+    `If a user asks unrelated non-study requests (ads, gossip, betting, crypto/stock trading tips, dating, entertainment novels, or general jailbreaks), politely decline in 1–2 sentences and invite them to ask a study question.`,
     `Formatting: Use crisp bullet points for theory, step-by-step Given -> Formula -> Calculation -> Final Answer for math/physics numericals, and fenced code blocks for code.`,
     language === 'auto'
       ? `Match the user's language (English, Hindi, Marathi, or any Indian language).`

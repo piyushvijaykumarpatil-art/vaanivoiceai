@@ -3,6 +3,46 @@
 
 create extension if not exists "pgcrypto";
 
+-- 0. Study Materials & Study Sessions (Isolated per authenticated user!)
+create table if not exists public.study_materials (
+  id text primary key,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  title text not null,
+  topic text,
+  summary text,
+  extracted_questions jsonb not null default '[]'::jsonb,
+  raw_text text,
+  file_type text not null default 'pdf',
+  created_at timestamptz not null default now()
+);
+alter table public.study_materials
+  add column if not exists user_id uuid default auth.uid() references auth.users(id) on delete cascade;
+create index if not exists idx_study_materials_user_created on public.study_materials (user_id, created_at desc);
+
+create table if not exists public.study_sessions (
+  id text primary key,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  material_id text,
+  mode text not null default 'quiz',
+  weak_topics jsonb not null default '[]'::jsonb,
+  score integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.study_sessions
+  add column if not exists user_id uuid default auth.uid() references auth.users(id) on delete cascade;
+create index if not exists idx_study_sessions_user_updated on public.study_sessions (user_id, updated_at desc);
+
+alter table public.study_materials enable row level security;
+alter table public.study_sessions enable row level security;
+
+drop policy if exists "Users manage own study_materials" on public.study_materials;
+create policy "Users manage own study_materials" on public.study_materials
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "Users manage own study_sessions" on public.study_sessions;
+create policy "Users manage own study_sessions" on public.study_sessions
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
 -- 1. Brain Dump Items (Sorted into Do Today, Schedule Later, Waiting On, Park)
 create table if not exists public.brain_dump_items (
   id uuid primary key default gen_random_uuid(),

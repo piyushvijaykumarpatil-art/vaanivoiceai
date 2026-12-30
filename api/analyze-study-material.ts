@@ -27,6 +27,7 @@ interface AnalyzeRequestBody {
 
 const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
+  'text/plain',
   'image/png',
   'image/jpeg',
   'image/jpg',
@@ -114,7 +115,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
       return;
     }
     if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-      res.status(400).json({ error: 'Unsupported file type. Upload PDF, PNG, JPG, or WEBP files.' });
+      res.status(400).json({ error: 'Unsupported file type. Upload PDF, TXT, PNG, JPG, or WEBP files.' });
       return;
     }
   }

@@ -1,22 +1,37 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// Client-side Supabase uses ONLY public anon credentials (protected by RLS).
-// Never place GEMINI_API_KEY in any VITE_ environment variable.
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || '';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
+let cachedClient: SupabaseClient | null | undefined;
 
-let client: SupabaseClient | null = null;
+/**
+ * Shared browser Supabase client with persistent auth sessions enabled
+ * so each logged-in user gets an isolated `auth.uid()` workspace.
+ */
+export function getSupabaseClient(): SupabaseClient | null {
+  if (cachedClient !== undefined) return cachedClient;
 
-export function getBrowserSupabaseClient(): SupabaseClient | null {
-  if (!supabaseUrl || !supabaseAnonKey) return null;
-  if (!client) {
-    client = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false },
-    });
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+  if (url && anonKey) {
+    try {
+      cachedClient = createClient(url, anonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      });
+      return cachedClient;
+    } catch {
+      cachedClient = null;
+      return null;
+    }
   }
-  return client;
+
+  cachedClient = null;
+  return null;
 }
 
-export function isBrowserSupabaseConfigured(): boolean {
-  return Boolean(supabaseUrl && supabaseAnonKey);
+export function isSupabaseAuthConfigured(): boolean {
+  return Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 }

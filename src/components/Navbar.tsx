@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, User as UserIcon } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 export type AppRoute = 'home' | 'chat' | 'voices' | 'about' | 'os';
 
@@ -24,6 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenSettings,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, openAuthModal } = useAuth();
 
   const navLinks: Array<{ id: AppRoute; label: string }> = [
     { id: 'home', label: 'Overview' },
@@ -93,8 +95,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </nav>
 
-        {/* Right: Glowing crisp white pill CTA */}
-        <div className="flex items-center gap-3 shrink-0">
+        {/* Right: User Sign In + Glowing crisp white pill CTA */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={openAuthModal}
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-3.5 py-1.5 text-xs font-medium text-white/85 transition-colors cursor-pointer max-w-[160px]"
+            title={user ? `Signed in as ${user.email}` : 'Sign in for private study workspace'}
+          >
+            <UserIcon className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+            <span className="truncate">{user ? user.email?.split('@')[0] : 'Sign In'}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => handleNav('chat')}
@@ -143,6 +155,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="text-left px-3 py-2 rounded-lg text-sm font-medium text-white/70 cursor-pointer"
           >
             Settings
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              openAuthModal();
+            }}
+            className="text-left px-3 py-2 rounded-lg text-sm font-medium text-indigo-300 cursor-pointer"
+          >
+            {user ? `Account (${user.email?.split('@')[0]})` : 'Sign In / Create Account'}
           </button>
           <button
             type="button"

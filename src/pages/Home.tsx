@@ -234,7 +234,7 @@ export const Home: React.FC<HomeProps> = ({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+                accept=".pdf,application/pdf,.txt,.md,text/plain,image/png,image/jpeg,image/webp"
                 onChange={handleFileChange}
                 className="hidden"
               />
