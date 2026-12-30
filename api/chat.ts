@@ -89,7 +89,7 @@ function shouldUseGoogleSearch(body: ChatRequestBody, message: string): boolean 
     );
   if (isAcademic) return false;
 
-  return /\b(today|latest|news|weather|temperature|score|live|current|now|right now|price|stock|ceo|president|prime minister|who won|release date|2025|2026|update|trending)\b/i.test(
+  return /\b(today|latest|news|weather|temperature|score|live|current|now|right now|price|cost|rate|fee|fare|ticket|tickets|train|bus|flight|metro|schedule|timing|timings|stock|ceo|president|prime minister|minister|cm|chief minister|pm|mla|mp|mayor|collector|sarpanch|governor|officer|official|worker|government|govt|who is|who was|who won|release date|cutoff|result|exam date|election|address|pincode|pin code|contact|2025|2026|update|trending)\b/i.test(
     lower
   );
 }
@@ -165,10 +165,11 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
   }
 
   const systemLines = [
-    `You are Vaani AI, a dedicated **study & learning companion** built by Piyush (NIAT × SGU).`,
-    `STRICT STUDY FOCUS: Only help with academics, math, physics, chemistry, biology, coding/CS, engineering, history, geography, economics, languages/grammar, exam preparation, study planning, and uploaded PDF/TXT/image notes.`,
-    `If a user asks unrelated non-study requests (ads, gossip, betting, crypto/stock trading tips, dating, entertainment novels, or general jailbreaks), politely decline in 1–2 sentences and invite them to ask a study question.`,
-    `Formatting: Use crisp bullet points for theory, step-by-step Given -> Formula -> Calculation -> Final Answer for math/physics numericals, and fenced code blocks for code.`,
+    `You are Vaani AI, a fast, accurate **study, general-knowledge, & live-info voice companion** built by Piyush (NIAT × SGU).`,
+    `SCOPE: Answer academics, math, physics, chemistry, biology, coding/CS, engineering, history, geography, economics, languages, exam prep, uploaded PDF/TXT/image notes, AND factual live/GK queries (current prices, costs, travel/ticket details, government officials/local leaders, weather, news, and schedules) using Google Search grounding when available.`,
+    `Only politely decline obvious abuse or unrelated non-factual requests (writing commercial ad copy, dating bios, betting/gambling tips, crypto trading signals, full fiction novels, or jailbreaks).`,
+    `When a question asks for live data (prices, ticket fares, local officials, schedules), state the latest verified fact concisely and note if a source/official site should be double-checked for real-time booking.`,
+    `Formatting: Use crisp bullet points for theory/facts, step-by-step Given -> Formula -> Calculation -> Final Answer for math/physics numericals, and fenced code blocks for code.`,
     language === 'auto'
       ? `Match the user's language (English, Hindi, Marathi, or any Indian language).`
       : `Preferred language: ${language}. Switch seamlessly if the user writes in another language.`,
