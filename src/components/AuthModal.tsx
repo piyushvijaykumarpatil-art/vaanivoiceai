@@ -12,12 +12,15 @@ export const AuthModal: React.FC = () => {
     signUp,
     verifySignupOtp,
     resendSignupOtp,
+    sendPasswordResetOtp,
+    verifyRecoveryOtpAndUpdatePassword,
     signOut,
   } = useAuth();
 
-  const [mode, setMode] = useState<'signin' | 'signup' | 'otp'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup' | 'otp' | 'forgot' | 'reset'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,9 +33,54 @@ export const AuthModal: React.FC = () => {
     setError(null);
     setInfo(null);
 
+    if (mode === 'forgot') {
+      if (!email.trim()) {
+        setError('Please enter your registered email address.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const res = await sendPasswordResetOtp(email);
+        if (res.error) {
+          setError(res.error);
+        } else {
+          setMode('reset');
+          setOtp('');
+          setNewPassword('');
+          setInfo(res.message || 'Check your email for the password reset OTP.');
+        }
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (mode === 'reset') {
+      if (otp.trim().length < 6) {
+        setError('Please enter the verification OTP code from your email.');
+        return;
+      }
+      if (newPassword.length < 6) {
+        setError('New password must be at least 6 characters.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const res = await verifyRecoveryOtpAndUpdatePassword(email, otp, newPassword);
+        if (res.error) {
+          setError(res.error);
+        } else {
+          setInfo(res.message || 'Password updated!');
+        }
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (mode === 'otp') {
       if (otp.trim().length < 6) {
-        setError('Please enter the 6-digit OTP code from your email.');
+        setError('Please enter the verification OTP code from your email.');
         return;
       }
       setSubmitting(true);
@@ -56,10 +104,13 @@ export const AuthModal: React.FC = () => {
       const res = mode === 'signin' ? await signIn(email, password) : await signUp(email, password);
       if (res.error) {
         setError(res.error);
+        if (mode === 'signup' && 'alreadyExists' in res && res.alreadyExists) {
+          setMode('signin');
+        }
       } else if (mode === 'signup' && 'needsOtp' in res && res.needsOtp) {
         setMode('otp');
         setOtp('');
-        setInfo(res.message || 'Check your email for the 6-digit OTP verification code.');
+        setInfo(res.message || 'Check your email for the verification OTP code.');
       } else if (res.message) {
         setInfo(res.message);
       }
@@ -85,6 +136,10 @@ export const AuthModal: React.FC = () => {
                 ? 'Your Private Workspace'
                 : mode === 'otp'
                 ? 'Verify Email OTP'
+                : mode === 'forgot'
+                ? 'Reset Password'
+                : mode === 'reset'
+                ? 'Enter OTP & New Password'
                 : mode === 'signin'
                 ? 'Sign In to Vaani AI'
                 : 'Create Study Account'}
@@ -158,6 +213,49 @@ export const AuthModal: React.FC = () => {
                     />
                   </div>
                 </div>
+              ) : mode === 'forgot' ? (
+                <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400/60">
+                  <Mail className="w-4 h-4 text-white/40 shrink-0" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your registered email"
+                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
+                  />
+                </div>
+              ) : mode === 'reset' ? (
+                <>
+                  <div className="text-xs text-white/70">
+                    Enter the reset OTP sent to <span className="text-indigo-300 font-medium">{email}</span> and choose a new password:
+                  </div>
+                  <div className="flex items-center gap-2 rounded-xl border border-indigo-400/40 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400">
+                    <Lock className="w-4 h-4 text-indigo-300 shrink-0" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={8}
+                      required
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter OTP"
+                      className="flex-1 bg-transparent text-center text-lg font-semibold tracking-[0.35em] text-white placeholder:text-white/25 focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400/60">
+                    <Lock className="w-4 h-4 text-white/40 shrink-0" />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="New password (min 6 characters)"
+                      className="flex-1 bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
+                    />
+                  </div>
+                </>
               ) : (
                 <>
                   <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400/60">
@@ -184,6 +282,22 @@ export const AuthModal: React.FC = () => {
                       className="flex-1 bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
                     />
                   </div>
+
+                  {mode === 'signin' && (
+                    <div className="text-right">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('forgot');
+                          setError(null);
+                          setInfo(null);
+                        }}
+                        className="text-xs text-indigo-300 hover:underline cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -205,11 +319,31 @@ export const AuthModal: React.FC = () => {
               className="vaani-btn-primary w-full rounded-full py-2.5 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {mode === 'otp' ? 'Verify OTP & Sign In' : mode === 'signin' ? 'Sign In' : 'Create Account'}
+              {mode === 'otp'
+                ? 'Verify OTP & Sign In'
+                : mode === 'forgot'
+                ? 'Send Reset OTP'
+                : mode === 'reset'
+                ? 'Verify OTP & Update Password'
+                : mode === 'signin'
+                ? 'Sign In'
+                : 'Create Account'}
             </button>
 
             <div className="text-center text-xs text-white/55 pt-1">
-              {mode === 'otp' ? (
+              {mode === 'forgot' || mode === 'reset' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signin');
+                    setError(null);
+                    setInfo(null);
+                  }}
+                  className="text-indigo-300 hover:underline font-medium cursor-pointer"
+                >
+                  Back to Sign In
+                </button>
+              ) : mode === 'otp' ? (
                 <div className="flex items-center justify-center gap-4">
                   <button
                     type="button"

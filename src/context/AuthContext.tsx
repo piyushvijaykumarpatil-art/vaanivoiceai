@@ -16,9 +16,18 @@ interface AuthContextValue {
   openAuthModal: () => void;
   closeAuthModal: () => void;
   signIn: (email: string, password: string) => Promise<AuthResult>;
-  signUp: (email: string, password: string) => Promise<AuthResult & { needsOtp?: boolean }>;
+  signUp: (
+    email: string,
+    password: string
+  ) => Promise<AuthResult & { needsOtp?: boolean; alreadyExists?: boolean }>;
   verifySignupOtp: (email: string, token: string) => Promise<AuthResult>;
   resendSignupOtp: (email: string) => Promise<AuthResult>;
+  sendPasswordResetOtp: (email: string) => Promise<AuthResult>;
+  verifyRecoveryOtpAndUpdatePassword: (
+    email: string,
+    token: string,
+    newPassword: string
+  ) => Promise<AuthResult>;
   signInWithGoogle: () => Promise<AuthResult>;
   signOut: () => Promise<void>;
 }
@@ -98,13 +107,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signUp = useCallback(
-    async (email: string, password: string): Promise<AuthResult & { needsOtp?: boolean }> => {
+    async (
+      email: string,
+      password: string
+    ): Promise<AuthResult & { needsOtp?: boolean; alreadyExists?: boolean }> => {
       const sb = getSupabaseClient();
       if (!sb) {
         return { error: 'Supabase auth is not configured on this deployment (missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).' };
       }
       const { data, error } = await sb.auth.signUp({ email: email.trim(), password });
       if (error) return { error: error.message };
+
+      // Supabase returns an empty identities array when the email is already registered
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return {
+          error: 'This account already exists. Please switch to Sign In or use Forgot Password.',
+          alreadyExists: true,
+        };
+      }
+
       if (!data.session || !data.user?.email_confirmed_at) {
         if (data.session) {
           await sb.auth.signOut().catch(() => {});
@@ -143,6 +164,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: null, message: 'A fresh OTP code has been sent to your email inbox!' };
   }, []);
 
+  const sendPasswordResetOtp = useCallback(async (email: string): Promise<AuthResult> => {
+    const sb = getSupabaseClient();
+    if (!sb) return { error: 'Supabase auth is not configured.' };
+    const { error } = await sb.auth.resetPasswordForEmail(email.trim());
+    if (error) return { error: error.message };
+    return {
+      error: null,
+      message: 'We sent a password reset OTP to your Gmail inbox. Enter the code and your new password below.',
+    };
+  }, []);
+
+  const verifyRecoveryOtpAndUpdatePassword = useCallback(
+    async (email: string, token: string, newPassword: string): Promise<AuthResult> => {
+      const sb = getSupabaseClient();
+      if (!sb) return { error: 'Supabase auth is not configured.' };
+      const { error: verifyError } = await sb.auth.verifyOtp({
+        email: email.trim(),
+        token: token.trim(),
+        type: 'recovery',
+      });
+      if (verifyError) return { error: verifyError.message };
+      const { error: updateError } = await sb.auth.updateUser({ password: newPassword });
+      if (updateError) return { error: updateError.message };
+      return { error: null, message: 'Password updated! You are now signed in.' };
+    },
+    []
+  );
+
   const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
     const sb = getSupabaseClient();
     if (!sb) {
@@ -178,6 +227,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signUp,
         verifySignupOtp,
         resendSignupOtp,
+        sendPasswordResetOtp,
+        verifyRecoveryOtpAndUpdatePassword,
         signInWithGoogle,
         signOut,
       }}
