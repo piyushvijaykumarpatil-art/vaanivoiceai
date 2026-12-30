@@ -10,7 +10,6 @@ export const AuthModal: React.FC = () => {
     closeAuthModal,
     signIn,
     signUp,
-    signInWithGoogle,
     signOut,
   } = useAuth();
 
@@ -151,19 +150,6 @@ export const AuthModal: React.FC = () => {
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {mode === 'signin' ? 'Sign In' : 'Create Account'}
-            </button>
-
-            <button
-              type="button"
-              disabled={submitting || !isConfigured}
-              onClick={async () => {
-                setError(null);
-                const res = await signInWithGoogle();
-                if (res.error) setError(res.error);
-              }}
-              className="w-full rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] py-2.5 text-xs font-medium text-white/85 cursor-pointer transition-colors disabled:opacity-45"
-            >
-              Continue with Google
             </button>
 
             <div className="text-center text-xs text-white/55 pt-1">
