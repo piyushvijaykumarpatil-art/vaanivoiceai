@@ -112,7 +112,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return {
           error: null,
           needsOtp: true,
-          message: 'Check your email inbox! Click the "Confirm your email address" link we sent to activate your account, then Sign In.',
+          message: 'We sent a verification OTP code to your Gmail inbox. Enter the code below to activate your account.',
         };
       }
       return { error: null, needsOtp: false, message: 'Account created and signed in!' };
@@ -140,7 +140,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       email: email.trim(),
     });
     if (error) return { error: error.message };
-    return { error: null, message: 'Verification email resent! Please check your inbox (and Spam folder).' };
+    return { error: null, message: 'A fresh OTP code has been sent to your email inbox!' };
   }, []);
 
   const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {

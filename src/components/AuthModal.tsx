@@ -84,7 +84,7 @@ export const AuthModal: React.FC = () => {
               {user
                 ? 'Your Private Workspace'
                 : mode === 'otp'
-                ? 'Confirm Your Email'
+                ? 'Verify Email OTP'
                 : mode === 'signin'
                 ? 'Sign In to Vaani AI'
                 : 'Create Study Account'}
@@ -140,14 +140,23 @@ export const AuthModal: React.FC = () => {
 
             <div className="space-y-3">
               {mode === 'otp' ? (
-                <div className="rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-xs text-white/80 leading-relaxed space-y-2">
-                  <p>
-                    We sent a <strong className="text-white">Confirm your email address</strong> link to{' '}
-                    <span className="text-indigo-300 font-medium">{email}</span>.
-                  </p>
-                  <p className="text-white/60">
-                    Open Gmail (check Spam/Promotions too), click the confirmation button, then come back and tap <strong className="text-white">Back to Sign In</strong>.
-                  </p>
+                <div className="space-y-2">
+                  <div className="text-xs text-white/70">
+                    Enter the verification OTP sent to <span className="text-indigo-300 font-medium">{email}</span>:
+                  </div>
+                  <div className="flex items-center gap-2 rounded-xl border border-indigo-400/40 bg-white/[0.04] px-3.5 py-2.5 focus-within:border-indigo-400">
+                    <Lock className="w-4 h-4 text-indigo-300 shrink-0" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={8}
+                      required
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter OTP"
+                      className="flex-1 bg-transparent text-center text-lg font-semibold tracking-[0.35em] text-white placeholder:text-white/25 focus:outline-none"
+                    />
+                  </div>
                 </div>
               ) : (
                 <>
@@ -190,16 +199,14 @@ export const AuthModal: React.FC = () => {
               </div>
             )}
 
-            {mode !== 'otp' && (
-              <button
-                type="submit"
-                disabled={submitting || !isConfigured}
-                className="vaani-btn-primary w-full rounded-full py-2.5 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
-              >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {mode === 'signin' ? 'Sign In' : 'Create Account'}
-              </button>
-            )}
+            <button
+              type="submit"
+              disabled={submitting || !isConfigured}
+              className="vaani-btn-primary w-full rounded-full py-2.5 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer"
+            >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              {mode === 'otp' ? 'Verify OTP & Sign In' : mode === 'signin' ? 'Sign In' : 'Create Account'}
+            </button>
 
             <div className="text-center text-xs text-white/55 pt-1">
               {mode === 'otp' ? (
@@ -215,7 +222,7 @@ export const AuthModal: React.FC = () => {
                     }}
                     className="text-indigo-300 hover:underline font-medium cursor-pointer"
                   >
-                    Resend Confirmation Email
+                    Resend OTP
                   </button>
                   <button
                     type="button"
