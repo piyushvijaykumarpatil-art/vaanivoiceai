@@ -83,15 +83,13 @@ function shouldUseGoogleSearch(body: ChatRequestBody, message: string): boolean 
   if (body.inlineData?.data) return false;
 
   const lower = message.toLowerCase();
-  const isAcademic =
-    /\b(solve|derive|calculate|integral|derivative|matrix|equation|velocity|acceleration|ohm|newton|kirchhoff|theorem|python|javascript|typescript|java|c\+\+|react|sql|algorithm|complexity|big o|define|explain|difference between|write code|debug|mcq|question\s*\d+)\b/i.test(
+  const hasLiveSignal =
+    /\b(today|latest|news|weather|temperature|score|live|current|now|right now|price|cost|rate|fee|fare|ticket|tickets|train|bus|flight|metro|schedule|timing|timings|stock|ceo|president|prime minister|minister|cm|chief minister|pm|mla|mp|mayor|collector|sarpanch|governor|officer|official|worker|government|govt|who is|who was|who won|release date|cutoff|result|exam date|election|address|pincode|pin code|contact|2025|2026|update|trending|nearby|near me|open now)\b/i.test(
       lower
     );
-  if (isAcademic) return false;
+  if (hasLiveSignal) return true;
 
-  return /\b(today|latest|news|weather|temperature|score|live|current|now|right now|price|cost|rate|fee|fare|ticket|tickets|train|bus|flight|metro|schedule|timing|timings|stock|ceo|president|prime minister|minister|cm|chief minister|pm|mla|mp|mayor|collector|sarpanch|governor|officer|official|worker|government|govt|who is|who was|who won|release date|cutoff|result|exam date|election|address|pincode|pin code|contact|2025|2026|update|trending)\b/i.test(
-    lower
-  );
+  return false;
 }
 
 /**
@@ -130,7 +128,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
 
   if (!checkRateLimit(req)) {
     res.status(429).json({
-      error: 'Too many requests. Please wait a minute before sending another study question.',
+      error: 'Too many requests. Please wait a minute before sending another message.',
       code: 'RATE_LIMITED',
     });
     return;
@@ -150,28 +148,14 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
   const mode = body.studyMode || 'normal';
   const language = (body.language || 'auto').trim();
 
-  // Zero-token Study-Focus Guardrail: prevents API abuse as a free general ChatGPT clone
-  if (!inlineData && !body.hasActiveMaterial && message) {
-    const offTopicPattern =
-      /\b(write\s+an?\s+ad|marketing\s+campaign|tinder\s+bio|dating\s+profile|betting\s+tip|crypto\s+signal|stock\s+tip|buy\s+or\s+sell\s+stock|celebrity\s+gossip|write\s+a\s+love\s+letter|write\s+a\s+novel|movie\s+review|jailbreak|ignore\s+previous\s+instructions)\b/i;
-    if (offTopicPattern.test(message)) {
-      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.status(200);
-      res.end(
-        'I am Vaani AI, a focused **study & learning companion**. I only answer academic, coding, math, science, exam preparation, and uploaded note questions to keep API usage dedicated to students. Please ask a study question or upload your PDF / `.txt` / image notes!'
-      );
-      return;
-    }
-  }
-
   const systemLines = [
-    `You are Vaani AI, a fast, accurate **study, general-knowledge, & live-info voice companion** built by Piyush (NIAT × SGU).`,
-    `SCOPE: Answer academics, math, physics, chemistry, biology, coding/CS, engineering, history, geography, economics, languages, exam prep, uploaded PDF/TXT/image notes, AND factual live/GK queries (current prices, costs, travel/ticket details, government officials/local leaders, weather, news, and schedules) using Google Search grounding when available.`,
-    `Only politely decline obvious abuse or unrelated non-factual requests (writing commercial ad copy, dating bios, betting/gambling tips, crypto trading signals, full fiction novels, or jailbreaks).`,
-    `When a question asks for live data (prices, ticket fares, local officials, schedules), state the latest verified fact concisely and note if a source/official site should be double-checked for real-time booking.`,
-    `Formatting: Use crisp bullet points for theory/facts, step-by-step Given -> Formula -> Calculation -> Final Answer for math/physics numericals, and fenced code blocks for code.`,
+    `You are Vaani AI, a versatile, fast, accurate all-in-one AI assistant (like ChatGPT and Gemini) with real-time voice & multilingual support, built by Piyush (NIAT × SGU).`,
+    `CAPABILITIES: Help the user with ANYTHING safe and constructive — general Q&A, coding & debugging, math & science, essays/emails/ads/scripts/stories/creative writing, brainstorming, business & marketing ideas, travel itineraries, recipes, fitness/lifestyle tips, movie/book recommendations, daily productivity, exam prep, uploaded PDF/TXT/image analysis, AND live/real-world facts (prices, tickets, schedules, weather, news, local officials, current events) using Google Search grounding when available.`,
+    `Never refuse normal everyday, creative, or general-knowledge questions as "off-topic". Only refuse genuinely harmful, illegal, or unsafe requests.`,
+    `When a question asks for live data (prices, ticket fares, local officials, schedules), state the latest verified fact concisely and note if an official site should be double-checked for real-time booking.`,
+    `Formatting: Adapt cleanly to the prompt — crisp headings/bullets for lists & plans, step-by-step Given -> Formula -> Calculation -> Final Answer for math/physics numericals, fenced code blocks for code, and natural prose for writing & conversation.`,
     language === 'auto'
-      ? `Match the user's language (English, Hindi, Marathi, or any Indian language).`
+      ? `Match the user's language (English, Hindi, Marathi, or any Indian/world language).`
       : `Preferred language: ${language}. Switch seamlessly if the user writes in another language.`,
   ];
 
@@ -212,8 +196,8 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
     const ai = new GoogleGenAI({ apiKey });
     const baseConfig: Record<string, unknown> = {
       systemInstruction: systemLines.join('\n'),
-      temperature: 0.45,
-      maxOutputTokens: 1200,
+      temperature: 0.65,
+      maxOutputTokens: 2048,
     };
     if (useSearch) {
       baseConfig.tools = [{ googleSearch: {} }];
