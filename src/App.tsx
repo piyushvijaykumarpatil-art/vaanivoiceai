@@ -257,7 +257,9 @@ function AppContent() {
         .slice(0, 900);
       if (!cleaned) return;
 
-      // 1. Try studio neural Indian TTS (/api/tts via msedge-tts) first
+      // 1. Try Gemini TTS (/api/tts) with the EXACT SAME voice as Live Call
+      const preferredVoice =
+        settings.voice || (settings.voiceGender === 'male' ? 'Puck' : 'Aoede');
       const controller = new AbortController();
       audioAbortRef.current = controller;
       try {
@@ -270,6 +272,7 @@ function AppContent() {
             text: cleaned,
             language: settings.language === 'auto' ? 'en' : settings.language,
             gender: settings.voiceGender || 'female',
+            voice: preferredVoice,
             rate: settings.voiceSpeed || 1.0,
           }),
         });
