@@ -54,10 +54,19 @@ export const CosmicNebulaCanvas: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const isMobile =
+      window.innerWidth < 768 ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const prefersReducedMotion =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     let w = window.innerWidth;
     let h = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     let rafId = 0;
+    let lastFrameTime = 0;
+    const frameInterval = isMobile ? 1000 / 28 : 0; // ~28fps cap on mobile keeps battery & scroll smooth
+    let isPaused = document.hidden;
 
     const [c1, c2, c3] = themeConfig.nebulaColors;
     const accent = themeConfig.textAccent;
@@ -66,10 +75,12 @@ export const CosmicNebulaCanvas: React.FC = () => {
     // Build deterministic offscreen nebula backdrop once per resize/theme change
     const buildBackdrop = () => {
       const buf = document.createElement('canvas');
-      buf.width = Math.max(1, Math.round(w));
-      buf.height = Math.max(1, Math.round(h));
+      const scale = isMobile ? 0.5 : 1;
+      buf.width = Math.max(1, Math.round(w * scale));
+      buf.height = Math.max(1, Math.round(h * scale));
       const bctx = buf.getContext('2d');
       if (!bctx) return;
+      bctx.scale(scale, scale);
 
       bctx.fillStyle = themeConfig.bgBase;
       bctx.fillRect(0, 0, w, h);
@@ -82,9 +93,10 @@ export const CosmicNebulaCanvas: React.FC = () => {
 
       bctx.globalCompositeOperation = 'screen';
 
-      // Diagonal Milky Way nebula cloud wisps
-      for (let i = 0; i < 48; i++) {
-        const t = i / 47;
+      // Diagonal Milky Way nebula cloud wisps (fewer on mobile for faster paint)
+      const wispCount = isMobile ? 18 : 48;
+      for (let i = 0; i < wispCount; i++) {
+        const t = i / Math.max(1, wispCount - 1);
         const bx = w * (0.08 + t * 0.84) + (rand() - 0.5) * w * 0.28;
         const by = h * (0.86 - t * 0.72) + (rand() - 0.5) * h * 0.28;
         const rad = (w * 0.14 + rand() * w * 0.18) * (0.65 + Math.sin(t * Math.PI) * 0.55);
@@ -149,7 +161,9 @@ export const CosmicNebulaCanvas: React.FC = () => {
       bgBufferRef.current = buf;
     };
 
-    const starCount = Math.min(130, Math.max(70, Math.floor((w * h) / 11000)));
+    const starCount = isMobile
+      ? 34
+      : Math.min(110, Math.max(60, Math.floor((w * h) / 13000)));
     const stars: StarParticle[] = Array.from({ length: starCount }, (_, i) => {
       const z = 0.25 + ((i * 73) % 100) / 133;
       return {
@@ -169,13 +183,22 @@ export const CosmicNebulaCanvas: React.FC = () => {
     const handleResize = () => {
       w = window.innerWidth;
       h = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.max(1, Math.round(w * dpr));
       canvas.height = Math.max(1, Math.round(h * dpr));
       buildBackdrop();
     };
 
+    const handleVisibility = () => {
+      isPaused = document.hidden;
+      if (!isPaused && !prefersReducedMotion) {
+        lastFrameTime = 0;
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
+      if (isMobile) return;
       mouseRef.current = {
         x: e.clientX / Math.max(1, w),
         y: e.clientY / Math.max(1, h),
@@ -192,6 +215,27 @@ export const CosmicNebulaCanvas: React.FC = () => {
     };
 
     const spawnClickEffect = (clientX: number, clientY: number) => {
+      // Lighter burst on mobile to keep touch interactions instant
+      if (isMobile) {
+        burstsRef.current.push({ x: clientX, y: clientY, radius: 6, maxRadius: 110, life: 0.9 });
+        const palette = [orb0, orb1, '#FFFFFF'];
+        for (let i = 0; i < 8; i++) {
+          const angle = (Math.PI * 2 * i) / 8;
+          const speed = 1.6 + Math.random() * 2.2;
+          sparksRef.current.push({
+            x: clientX,
+            y: clientY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: 1.1 + Math.random() * 1.2,
+            life: 1,
+            decay: 0.038,
+            color: palette[i % palette.length],
+          });
+        }
+        return;
+      }
+
       // Double expanding shockwave ring
       burstsRef.current.push(
         { x: clientX, y: clientY, radius: 6, maxRadius: 145, life: 1 },
@@ -229,21 +273,34 @@ export const CosmicNebulaCanvas: React.FC = () => {
     };
 
     const handlePointerDown = (e: PointerEvent) => {
+      if (prefersReducedMotion) return;
       spawnClickEffect(e.clientX, e.clientY);
     };
 
     handleResize();
     window.addEventListener('resize', handleResize);
-    window.addEventListener('pointermove', handlePointerMove, { passive: true });
-    window.addEventListener('pointerleave', handlePointerLeave);
+    document.addEventListener('visibilitychange', handleVisibility);
+    if (!isMobile) {
+      window.addEventListener('pointermove', handlePointerMove, { passive: true });
+      window.addEventListener('pointerleave', handlePointerLeave);
+    }
     window.addEventListener('pointerdown', handlePointerDown, { passive: true });
 
-    const render = () => {
-      // Smooth cursor interpolation for silky 3D parallax
-      smoothMouseRef.current.x += (mouseRef.current.x - smoothMouseRef.current.x) * 0.05;
-      smoothMouseRef.current.y += (mouseRef.current.y - smoothMouseRef.current.y) * 0.05;
-      const offsetX = (smoothMouseRef.current.x - 0.5) * 34;
-      const offsetY = (smoothMouseRef.current.y - 0.5) * 24;
+    const render = (timestamp = 0) => {
+      if (isPaused) return;
+      if (frameInterval > 0 && lastFrameTime && timestamp - lastFrameTime < frameInterval) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+      lastFrameTime = timestamp;
+
+      // Smooth cursor interpolation for silky 3D parallax (desktop only)
+      if (!isMobile) {
+        smoothMouseRef.current.x += (mouseRef.current.x - smoothMouseRef.current.x) * 0.05;
+        smoothMouseRef.current.y += (mouseRef.current.y - smoothMouseRef.current.y) * 0.05;
+      }
+      const offsetX = isMobile ? 0 : (smoothMouseRef.current.x - 0.5) * 34;
+      const offsetY = isMobile ? 0 : (smoothMouseRef.current.y - 0.5) * 24;
 
       ctx.save();
       ctx.scale(dpr, dpr);
@@ -255,10 +312,12 @@ export const CosmicNebulaCanvas: React.FC = () => {
         ctx.fillRect(0, 0, w, h);
       }
 
-      ctx.globalCompositeOperation = 'lighter';
+      if (!isMobile) {
+        ctx.globalCompositeOperation = 'lighter';
+      }
 
-      // Interactive cursor soft spotlight halo
-      if (mouseRef.current.active) {
+      // Interactive cursor soft spotlight halo (desktop only)
+      if (!isMobile && mouseRef.current.active) {
         const mx = mouseRef.current.px;
         const my = mouseRef.current.py;
         const glow = ctx.createRadialGradient(mx, my, 0, mx, my, 170);
@@ -289,7 +348,9 @@ export const CosmicNebulaCanvas: React.FC = () => {
         s.twinklePhase += s.twinkleSpeed;
         const sx = s.x - offsetX * s.z;
         const sy = s.y - offsetY * s.z;
-        projected.push({ sx, sy, z: s.z });
+        if (!isMobile) {
+          projected.push({ sx, sy, z: s.z });
+        }
 
         const twinkle = 0.65 + Math.sin(s.twinklePhase) * 0.35;
         ctx.globalAlpha = s.alpha * twinkle;
@@ -298,8 +359,8 @@ export const CosmicNebulaCanvas: React.FC = () => {
         ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
         ctx.fill();
 
-        // Connect star to active cursor with delicate constellation filament
-        if (mouseRef.current.active) {
+        // Connect star to active cursor with delicate constellation filament (desktop only)
+        if (!isMobile && mouseRef.current.active) {
           const dx = sx - mouseRef.current.px;
           const dy = sy - mouseRef.current.py;
           const dist = Math.hypot(dx, dy);
@@ -315,22 +376,24 @@ export const CosmicNebulaCanvas: React.FC = () => {
         }
       }
 
-      // Faint mesh links between close foreground stars
-      ctx.lineWidth = 0.6;
-      for (let i = 0; i < projected.length; i++) {
-        const a = projected[i];
-        if (a.z < 0.58) continue;
-        for (let j = i + 1; j < projected.length; j++) {
-          const b = projected[j];
-          if (b.z < 0.58) continue;
-          const d = Math.hypot(a.sx - b.sx, a.sy - b.sy);
-          if (d < 92) {
-            ctx.globalAlpha = (1 - d / 92) * 0.12;
-            ctx.strokeStyle = accent;
-            ctx.beginPath();
-            ctx.moveTo(a.sx, a.sy);
-            ctx.lineTo(b.sx, b.sy);
-            ctx.stroke();
+      // Faint mesh links between close foreground stars (desktop only — skips O(N^2) work on mobile)
+      if (!isMobile) {
+        ctx.lineWidth = 0.6;
+        for (let i = 0; i < projected.length; i++) {
+          const a = projected[i];
+          if (a.z < 0.58) continue;
+          for (let j = i + 1; j < projected.length; j++) {
+            const b = projected[j];
+            if (b.z < 0.58) continue;
+            const d = Math.hypot(a.sx - b.sx, a.sy - b.sy);
+            if (d < 92) {
+              ctx.globalAlpha = (1 - d / 92) * 0.12;
+              ctx.strokeStyle = accent;
+              ctx.beginPath();
+              ctx.moveTo(a.sx, a.sy);
+              ctx.lineTo(b.sx, b.sy);
+              ctx.stroke();
+            }
           }
         }
       }
@@ -372,16 +435,25 @@ export const CosmicNebulaCanvas: React.FC = () => {
       }
 
       ctx.restore();
-      rafId = requestAnimationFrame(render);
+      if (!prefersReducedMotion) {
+        rafId = requestAnimationFrame(render);
+      }
     };
 
-    rafId = requestAnimationFrame(render);
+    if (prefersReducedMotion) {
+      render(0);
+    } else {
+      rafId = requestAnimationFrame(render);
+    }
 
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerleave', handlePointerLeave);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (!isMobile) {
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerleave', handlePointerLeave);
+      }
       window.removeEventListener('pointerdown', handlePointerDown);
     };
   }, [themeConfig]);

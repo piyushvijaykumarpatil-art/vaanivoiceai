@@ -31,6 +31,32 @@ interface HomeProps {
 }
 
 /**
+ * Isolated live ticking timer so the whole Home page doesn't re-render every second.
+ */
+const LiveTimer: React.FC = () => {
+  const [liveSeconds, setLiveSeconds] = useState(5);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (!document.hidden) {
+        setLiveSeconds((s) => (s + 1) % 3600);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const formattedTimer = `00:${String(Math.floor(liveSeconds / 60)).padStart(2, '0')}:${String(
+    liveSeconds % 60
+  ).padStart(2, '0')}`;
+
+  return (
+    <div className="text-3xl font-light tracking-widest text-white/80 tabular-nums">
+      {formattedTimer}
+    </div>
+  );
+};
+
+/**
  * Full-page cinematic Electric Indigo Eclipse redesign matching the reference video:
  * 1. Glowing neon eclipse crescent arc hero + wide-tracked "V A A N I" + glowing white pill CTA
  * 2. "Fast. Intelligent. Multilingual." split showcase with sleek phone voice mockup
@@ -49,17 +75,8 @@ export const Home: React.FC<HomeProps> = ({
 }) => {
   const [promptText, setPromptText] = useState('');
   const [isProcessingFile, setIsProcessingFile] = useState(false);
-  const [liveSeconds, setLiveSeconds] = useState(5);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pageRef = useRef<HTMLDivElement | null>(null);
-
-  // Live ticking timer inside the phone mockup
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setLiveSeconds((s) => (s + 1) % 3600);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, []);
 
   // Scroll-reveal choreography matching the video's smooth transitions
   useEffect(() => {
@@ -79,10 +96,6 @@ export const Home: React.FC<HomeProps> = ({
     targets.forEach((el) => obs.observe(el));
     return () => obs.disconnect();
   }, []);
-
-  const formattedTimer = `00:${String(Math.floor(liveSeconds / 60)).padStart(2, '0')}:${String(
-    liveSeconds % 60
-  ).padStart(2, '0')}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,7 +156,7 @@ export const Home: React.FC<HomeProps> = ({
         {/* Secondary soft royal blue/violet ambient bloom */}
         <div
           aria-hidden="true"
-          className="intro-bloom-reveal pointer-events-none absolute left-1/2 -top-10 w-[900px] h-[420px] rounded-full blur-[110px] opacity-55"
+          className="intro-bloom-reveal pointer-events-none absolute left-1/2 -top-10 w-[520px] sm:w-[900px] h-[280px] sm:h-[420px] rounded-full blur-[48px] sm:blur-[110px] opacity-55"
           style={{
             background:
               'radial-gradient(ellipse at center, #3730A3 0%, #4C1D95 45%, transparent 75%)',
@@ -229,7 +242,7 @@ export const Home: React.FC<HomeProps> = ({
 
             <form
               onSubmit={handleSubmit}
-              className="w-full flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] backdrop-blur-xl px-4 py-2.5 focus-within:border-indigo-400/50 transition-colors"
+              className="w-full flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] backdrop-blur-md md:backdrop-blur-xl px-4 py-2.5 focus-within:border-indigo-400/50 transition-colors"
             >
               <input
                 ref={fileInputRef}
@@ -331,9 +344,7 @@ export const Home: React.FC<HomeProps> = ({
               </div>
 
               <div className="mt-6 text-center">
-                <div className="text-3xl font-light tracking-widest text-white/80 tabular-nums">
-                  {formattedTimer}
-                </div>
+                <LiveTimer />
                 <div className="mt-1 text-xs text-indigo-200/80 flex items-center justify-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
                   Live Neural Session

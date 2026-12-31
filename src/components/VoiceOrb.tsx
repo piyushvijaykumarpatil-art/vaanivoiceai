@@ -38,14 +38,20 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = canvasWidth * dpr;
-    canvas.height = canvasHeight * dpr;
+    const isMobile =
+      window.innerWidth < 768 ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const dpr = isMobile ? Math.min(window.devicePixelRatio || 1, 1.25) : Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(canvasWidth * dpr);
+    canvas.height = Math.round(canvasHeight * dpr);
 
     const freqData = analyserNode ? new Uint8Array(analyserNode.frequencyBinCount) : null;
+    let isPaused = document.hidden;
+    let lastFrameTime = 0;
+    const frameInterval = isMobile ? 1000 / 30 : 0;
 
     // Seeded stardust particles orbiting along the flare wings
-    const particles = Array.from({ length: 36 }, (_, i) => ({
+    const particles = Array.from({ length: isMobile ? 16 : 36 }, (_, i) => ({
       side: i % 2 === 0 ? 1 : -1,
       dist: 0.48 + ((i * 37) % 100) / 110,
       yOffset: (((i * 53) % 100) / 50 - 1) * 0.42,
@@ -54,7 +60,13 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       phase: i * 1.7,
     }));
 
-    const render = () => {
+    const render = (timestamp = 0) => {
+      if (isPaused) return;
+      if (frameInterval > 0 && lastFrameTime && timestamp - lastFrameTime < frameInterval) {
+        rafRef.current = requestAnimationFrame(render);
+        return;
+      }
+      lastFrameTime = timestamp;
       let targetVol = 0.14;
       if (analyserNode && freqData) {
         analyserNode.getByteFrequencyData(freqData);
@@ -178,8 +190,10 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         ctx.strokeStyle = arcGrad;
         ctx.globalAlpha = alpha;
         ctx.lineWidth = idx === 0 ? 1.8 : 1.15;
-        ctx.shadowColor = stop2;
-        ctx.shadowBlur = idx === 0 ? 10 : 5;
+        if (!isMobile) {
+          ctx.shadowColor = stop2;
+          ctx.shadowBlur = idx === 0 ? 10 : 5;
+        }
 
         // Right arc
         ctx.beginPath();
@@ -227,8 +241,15 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         ctx.stroke();
       }
 
-      // 28 Silky Fine Harmonic Sine Wave Ribbons (upper, middle incandescent, lower)
-      const ribbonCount = 28;
+      // Silky Fine Harmonic Sine Wave Ribbons (hoist gradient once outside loop)
+      const ribbonCount = isMobile ? 14 : 28;
+      const xStep = isMobile ? 4 : 2;
+      const ribbonGrad = ctx.createLinearGradient(cx - sphereR, cy, cx + sphereR, cy);
+      ribbonGrad.addColorStop(0, stop0);
+      ribbonGrad.addColorStop(0.5, '#FFFFFF');
+      ribbonGrad.addColorStop(1, stop2);
+      ctx.strokeStyle = ribbonGrad;
+
       for (let r = 0; r < ribbonCount; r++) {
         const frac = r / (ribbonCount - 1);
         const yNorm = frac * 2 - 1;
@@ -238,7 +259,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         const amp = sphereR * (0.1 + vol * 0.2) * depthFade;
 
         ctx.beginPath();
-        for (let x = cx - sphereR; x <= cx + sphereR; x += 2) {
+        for (let x = cx - sphereR; x <= cx + sphereR; x += xStep) {
           const normX = (x - cx) / sphereR;
           const sphereEnv = Math.sqrt(Math.max(0, 1 - normX * normX));
           const wave1 = Math.sin(normX * freq + p * 1.35 + r * 0.42);
@@ -248,11 +269,6 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
           else ctx.lineTo(x, y);
         }
 
-        const ribbonGrad = ctx.createLinearGradient(cx - sphereR, cy, cx + sphereR, cy);
-        ribbonGrad.addColorStop(0, stop0);
-        ribbonGrad.addColorStop(0.5, '#FFFFFF');
-        ribbonGrad.addColorStop(1, stop2);
-        ctx.strokeStyle = ribbonGrad;
         const isCore = Math.abs(r - ribbonCount / 2) < 2;
         ctx.globalAlpha = isCore ? 0.55 : 0.17 * depthFade;
         ctx.lineWidth = isCore ? 1.45 : 0.75;
@@ -262,7 +278,7 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       // Bright incandescent twin voice wave slicing cleanly across the center
       for (let w = 0; w < 2; w++) {
         ctx.beginPath();
-        for (let x = cx - sphereR; x <= cx + sphereR; x += 2) {
+        for (let x = cx - sphereR; x <= cx + sphereR; x += xStep) {
           const normX = (x - cx) / sphereR;
           const env = Math.sqrt(Math.max(0, 1 - normX * normX));
           const y =
@@ -277,8 +293,10 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
         ctx.strokeStyle = w === 0 ? '#FFFFFF' : stop2;
         ctx.globalAlpha = w === 0 ? 0.85 : 0.55;
         ctx.lineWidth = w === 0 ? 1.9 : 1.15;
-        ctx.shadowColor = stop1;
-        ctx.shadowBlur = 12;
+        if (!isMobile) {
+          ctx.shadowColor = stop1;
+          ctx.shadowBlur = 12;
+        }
         ctx.stroke();
       }
 
@@ -293,8 +311,10 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       ctx.strokeStyle = rimGrad;
       ctx.globalAlpha = 0.6;
       ctx.lineWidth = 1.25;
-      ctx.shadowColor = stop1;
-      ctx.shadowBlur = 22 + vol * 16;
+      if (!isMobile) {
+        ctx.shadowColor = stop1;
+        ctx.shadowBlur = 22 + vol * 16;
+      }
       ctx.beginPath();
       ctx.arc(cx, cy, sphereR, 0, Math.PI * 2);
       ctx.stroke();
@@ -315,9 +335,19 @@ export const VoiceOrb: React.FC<VoiceOrbProps> = ({
       rafRef.current = requestAnimationFrame(render);
     };
 
+    const handleVisibility = () => {
+      isPaused = document.hidden;
+      if (!isPaused) {
+        lastFrameTime = 0;
+        rafRef.current = requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     rafRef.current = requestAnimationFrame(render);
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [voiceState, analyserNode, size, canvasWidth, canvasHeight, themeConfig]);
 
