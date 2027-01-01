@@ -35,13 +35,24 @@ interface ChatRequestBody {
   };
 }
 
-const CHAT_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
-const TIMEOUT_MS = 22000;
-const PER_MODEL_TIMEOUT_MS = 10000;
+// Fastest low-latency model first for ~1s streaming time-to-first-token
+const CHAT_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'];
+const TIMEOUT_MS = 18000;
+const PER_MODEL_TIMEOUT_MS = 5000;
 const MAX_MESSAGE_CHARS = 4000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const ipHits = new Map<string, { count: number; resetAt: number }>();
+
+let cachedClientKey = '';
+let cachedClient: GoogleGenAI | null = null;
+function getAiClient(apiKey: string): GoogleGenAI {
+  if (!cachedClient || cachedClientKey !== apiKey) {
+    cachedClientKey = apiKey;
+    cachedClient = new GoogleGenAI({ apiKey });
+  }
+  return cachedClient;
+}
 
 function checkRateLimit(req: ServerlessRequest): boolean {
   const headers = (req as { headers?: Record<string, string | string[] | undefined> }).headers || {};
@@ -185,7 +196,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
   }
 
   const contents = [
-    ...(Array.isArray(body.history) ? body.history.slice(-12) : []),
+    ...(Array.isArray(body.history) ? body.history.slice(-8) : []),
     { role: 'user', parts: userParts },
   ];
 
@@ -193,7 +204,7 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = getAiClient(apiKey);
     const baseConfig: Record<string, unknown> = {
       systemInstruction: systemLines.join('\n'),
       temperature: 0.65,

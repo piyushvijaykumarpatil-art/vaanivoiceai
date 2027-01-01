@@ -23,11 +23,22 @@ interface TtsBody {
 }
 
 const VALID_GEMINI_VOICES = new Set(['Aoede', 'Kore', 'Puck', 'Charon', 'Fenrir']);
+// Lite TTS first for faster voice reply start
 const GEMINI_TTS_MODELS = [
-  'gemini-3.8-flash-tts',
   'gemini-3.8-flash-lite-tts',
+  'gemini-3.8-flash-tts',
   'gemini-2.5-flash-preview-tts',
 ];
+
+let cachedTtsKey = '';
+let cachedTtsClient: GoogleGenAI | null = null;
+function getTtsClient(apiKey: string): GoogleGenAI {
+  if (!cachedTtsClient || cachedTtsKey !== apiKey) {
+    cachedTtsKey = apiKey;
+    cachedTtsClient = new GoogleGenAI({ apiKey });
+  }
+  return cachedTtsClient;
+}
 
 const VOICE_MAP: Record<string, { female: string; male: string }> = {
   en: { female: 'en-IN-NeerjaNeural', male: 'en-IN-PrabhatNeural' },
@@ -135,10 +146,10 @@ export default async function handler(req: ServerlessRequest, res: ServerlessRes
   // 1. Primary: Use Gemini TTS with the EXACT SAME prebuilt voice as Live Call
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (apiKey) {
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = getTtsClient(apiKey);
     for (const modelName of GEMINI_TTS_MODELS) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 11000);
+      const timer = setTimeout(() => controller.abort(), 7500);
       try {
         const response = await ai.models.generateContent({
           model: modelName,
