@@ -131,7 +131,7 @@ export const ChatInputDock: React.FC<ChatInputDockProps> = React.memo(
       ? 'इथे प्रश्न टाईप करा (Shift+Enter नवीन ओळ)...'
       : language === 'hi'
       ? 'यहाँ सवाल लिखें (Shift+Enter नई लाइन)...'
-      : 'Ask anything or attach an exam paper... (Shift+Enter for newline)';
+      : 'Ask anything... (Shift+Enter for newline)';
 
     const showStop = isStreaming || voiceState === 'SPEAKING';
 

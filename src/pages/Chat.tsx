@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic, MicOff, Sparkles, Trash2 } from 'lucide-react';
+import { MessageSquare, PhoneCall, Trash2, Volume2 } from 'lucide-react';
 import type {
   LanguageCode,
   StudyMaterial,
@@ -11,7 +11,7 @@ import { VoiceOrb } from '../components/VoiceOrb';
 import { LanguageDropdown } from '../components/LanguageDropdown';
 import { ChatMessageList, type ChatDisplayMessage } from '../components/ChatMessageList';
 import { ChatInputDock } from '../components/ChatInputDock';
-import { ActiveNotePill, StudyModeToggle } from '../components/StudyModeToggle';
+import { ActiveNotePill } from '../components/StudyModeToggle';
 import { QuestionSolverPanel } from '../components/QuestionSolverPanel';
 
 interface ChatPageProps {
@@ -56,7 +56,6 @@ export const ChatPage: React.FC<ChatPageProps> = ({
   activeModeTitle,
   ghostMode,
   studyMode,
-  onStudyModeChange,
   activeMaterial,
   savedMaterials,
   onMaterialSelected,
@@ -76,9 +75,40 @@ export const ChatPage: React.FC<ChatPageProps> = ({
   onClearChat,
   onSpeakMessage,
   onStopSpeaking,
-  quizScore = 0,
-  weakTopicsCount = 0,
 }) => {
+  const activeOption: 'chat_voice' | 'normal_chat' | 'live_call' =
+    isLiveConnected || isLiveConnecting
+      ? 'live_call'
+      : typeOnlyMode
+      ? 'normal_chat'
+      : 'chat_voice';
+
+  const handleSelectChatVoice = () => {
+    if (isLiveConnected || isLiveConnecting) {
+      onToggleCall();
+    }
+    if (typeOnlyMode) {
+      onToggleTypeOnly();
+    }
+  };
+
+  const handleSelectNormalChat = () => {
+    if (isLiveConnected || isLiveConnecting) {
+      onToggleCall();
+    }
+    if (!typeOnlyMode) {
+      onToggleTypeOnly();
+    }
+    onStopSpeaking();
+  };
+
+  const handleSelectLiveCall = () => {
+    if (typeOnlyMode) {
+      onToggleTypeOnly();
+    }
+    onToggleCall();
+  };
+
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] max-w-5xl mx-auto px-4 sm:px-6">
       {/* Top Status Strip inside Chat */}
@@ -134,27 +164,6 @@ export const ChatPage: React.FC<ChatPageProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onToggleCall}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-              isLiveConnected ? 'vaani-btn-primary' : 'vaani-surface'
-            }`}
-            style={isLiveConnected ? undefined : { color: 'var(--text-primary)' }}
-          >
-            {isLiveConnected ? (
-              <>
-                <MicOff className="w-3.5 h-3.5" />
-                <span>Stop Speak</span>
-              </>
-            ) : (
-              <>
-                <Mic className="w-3.5 h-3.5" style={{ color: 'var(--text-accent)' }} />
-                <span>Speak</span>
-              </>
-            )}
-          </button>
-
           {messages.length > 0 && (
             <button
               type="button"
@@ -170,15 +179,59 @@ export const ChatPage: React.FC<ChatPageProps> = ({
         </div>
       </div>
 
-      {/* Study Mode Switcher + Active Note Pill */}
-      <div className="py-2 flex flex-wrap items-center justify-center gap-2 shrink-0">
-        <StudyModeToggle
-          mode={studyMode}
-          onChange={onStudyModeChange}
-          quizScore={quizScore}
-          weakTopicsCount={weakTopicsCount}
-          hasActiveMaterial={Boolean(activeMaterial)}
-        />
+      {/* Focused 3-Option Selector: Chat Voice | Normal Chat | Live Call */}
+      <div className="py-2.5 flex flex-wrap items-center justify-center gap-2 shrink-0">
+        <div
+          role="tablist"
+          aria-label="Chat options"
+          className="inline-flex items-center gap-1 rounded-full bg-[#070A10]/90 border border-indigo-400/25 p-1 backdrop-blur-md shadow-lg"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeOption === 'chat_voice'}
+            onClick={handleSelectChatVoice}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              activeOption === 'chat_voice'
+                ? 'vaani-btn-primary shadow-md'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            <Volume2 className="w-3.5 h-3.5" />
+            <span>Chat Voice</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeOption === 'normal_chat'}
+            onClick={handleSelectNormalChat}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              activeOption === 'normal_chat'
+                ? 'vaani-btn-primary shadow-md'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span>Normal Chat</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeOption === 'live_call'}
+            onClick={handleSelectLiveCall}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+              activeOption === 'live_call'
+                ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
+                : 'text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/15'
+            }`}
+          >
+            <PhoneCall className="w-3.5 h-3.5" />
+            <span>{isLiveConnecting ? 'Connecting...' : isLiveConnected ? 'End Call' : 'Live Call'}</span>
+          </button>
+        </div>
+
         {activeMaterial && (
           <ActiveNotePill material={activeMaterial} onClear={() => onMaterialSelected(null)} />
         )}
@@ -201,9 +254,9 @@ export const ChatPage: React.FC<ChatPageProps> = ({
           <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center px-4">
             <button
               type="button"
-              onClick={onToggleCall}
+              onClick={handleSelectLiveCall}
               className="cursor-pointer rounded-full focus:outline-none"
-              aria-label="Start live voice"
+              aria-label="Start live call"
             >
               <VoiceOrb
                 voiceState={voiceState}
@@ -216,26 +269,8 @@ export const ChatPage: React.FC<ChatPageProps> = ({
               Ready when you are
             </h2>
             <p className="mt-1.5 text-sm max-w-md" style={{ color: 'var(--text-muted)' }}>
-              Type a question, attach a PDF or exam paper image for instant solving, or click Speak for live voice interaction.
+              Choose Chat Voice, Normal Chat, or Live Call above.
             </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-              {[
-                'Explain Newton’s laws simply',
-                'Solve 2x + 5 = 17 step by step',
-                'Help me prepare for a viva',
-              ].map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  onClick={() => onSend(sample)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border vaani-surface hover:opacity-85 transition-opacity cursor-pointer"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  <Sparkles className="w-3 h-3" style={{ color: 'var(--text-accent)' }} />
-                  {sample}
-                </button>
-              ))}
-            </div>
           </div>
         ) : (
           <ChatMessageList
@@ -249,11 +284,8 @@ export const ChatPage: React.FC<ChatPageProps> = ({
 
       {/* Bottom Sticky Input Dock */}
       <div className="pt-2 pb-4 shrink-0 space-y-2 border-t" style={{ borderColor: 'var(--border)' }}>
-        <div className="flex items-center justify-between max-w-3xl mx-auto px-1">
+        <div className="flex items-center justify-start max-w-3xl mx-auto px-1">
           <LanguageDropdown value={language} onChange={onLanguageChange} compact dropUp />
-          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            Tip: Press <kbd className="px-1.5 py-0.5 rounded border text-[10px]" style={{ borderColor: 'var(--border)' }}>Ctrl+K</kbd> for Modes
-          </span>
         </div>
 
         <ChatInputDock
