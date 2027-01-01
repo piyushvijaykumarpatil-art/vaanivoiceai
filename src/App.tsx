@@ -77,6 +77,62 @@ const SPEECH_LOCALE: Record<LanguageCode, string> = {
   or: 'or-IN',
 };
 
+const CHAT_HISTORY_PREFIX = 'vaani_chat_history_';
+const MAX_SAVED_MESSAGES = 80;
+
+function getUserChatKey(userId: string): string {
+  return `${CHAT_HISTORY_PREFIX}${userId}`;
+}
+
+function loadUserMessages(userId: string): ChatDisplayMessage[] {
+  try {
+    const raw = localStorage.getItem(getUserChatKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === 'object' && m.id && m.sender && typeof m.text === 'string'))
+      .map((m) => ({
+        ...(m as unknown as ChatDisplayMessage),
+        timestamp: m.timestamp ? new Date(String(m.timestamp)) : new Date(),
+        isPartial: false,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function saveUserMessages(userId: string, msgs: ChatDisplayMessage[]): void {
+  try {
+    const clean = msgs
+      .filter((m) => !m.isPartial && !m.isError)
+      .slice(-MAX_SAVED_MESSAGES)
+      .map((m) => {
+        // Avoid blowing localStorage quota with huge raw base64 image payloads
+        const copy: Record<string, unknown> = {
+          id: m.id,
+          sender: m.sender,
+          text: m.text,
+          timestamp: m.timestamp instanceof Date ? m.timestamp.toISOString() : new Date().toISOString(),
+        };
+        if (m.language) copy.language = m.language;
+        if (m.emotion) copy.emotion = m.emotion;
+        return copy;
+      });
+    localStorage.setItem(getUserChatKey(userId), JSON.stringify(clean));
+  } catch {
+    // Ignore storage quota errors gracefully
+  }
+}
+
+function clearUserMessages(userId: string): void {
+  try {
+    localStorage.removeItem(getUserChatKey(userId));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function AppContent() {
   const [route, setRoute] = useState<AppRoute>(() => getRouteFromPath(window.location.pathname));
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -168,13 +224,29 @@ function AppContent() {
     });
   }, []);
 
+  const hydratedUserRef = useRef<string | null>(null);
+
   useEffect(() => {
     setActiveMaterial(null);
-    setMessages([]);
+    if (!user?.id) {
+      hydratedUserRef.current = null;
+      setMessages([]);
+      setSavedMaterials([]);
+      return;
+    }
+    hydratedUserRef.current = user.id;
+    setMessages(loadUserMessages(user.id));
     listStudyMaterials().then((mats) => {
       setSavedMaterials(mats);
     });
   }, [user?.id]);
+
+  // Persist messages strictly per user (user-wise) whenever they change
+  useEffect(() => {
+    if (!user?.id || hydratedUserRef.current !== user.id) return;
+    if (ghostMode || settings.memoryMode === 'no-memory') return;
+    saveUserMessages(user.id, messages);
+  }, [messages, user?.id, ghostMode, settings.memoryMode]);
 
   const handleLiveTranscriptUpdate = useCallback((msg: TranscriptMessage) => {
     setMessages((prev) => {
@@ -621,6 +693,13 @@ function AppContent() {
   const activeAnalyser =
     liveState === 'SPEAKING' ? liveOutputAnalyser : liveMicAnalyser;
 
+  const handleClearChat = useCallback(() => {
+    setMessages([]);
+    if (user?.id) {
+      clearUserMessages(user.id);
+    }
+  }, [user?.id]);
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar
@@ -707,7 +786,7 @@ function AppContent() {
             onToggleTypeOnly={() => setTypeOnlyMode((v) => !v)}
             onSend={handleUnifiedSend}
             onStop={handleStopStreaming}
-            onClearChat={() => setMessages([])}
+            onClearChat={handleClearChat}
             onSpeakMessage={speakBrowserText}
             onStopSpeaking={stopBrowserSpeech}
             quizScore={quizScore}
@@ -749,7 +828,7 @@ function AppContent() {
         ghostMode={ghostMode}
         onToggleGhostMode={handleToggleGhostMode}
         messages={messages}
-        onClearMemory={() => setMessages([])}
+        onClearMemory={handleClearChat}
       />
     </div>
   );
